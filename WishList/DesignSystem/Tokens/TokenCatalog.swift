@@ -41,7 +41,7 @@ struct TokenCatalog: View {
             }
             HStack {
                 ForEach(CategoryPreset.allCases, id: \.self) { preset in
-                    if let colors = preset.tagColors { tag(preset.name, colors) }
+                    tag(preset.name, preset.tagColors)
                 }
             }
             HStack {

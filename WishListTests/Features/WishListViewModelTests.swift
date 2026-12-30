@@ -1,0 +1,149 @@
+import Foundation
+import Testing
+@testable import WishList
+
+@MainActor
+struct WishListViewModelTests {
+    private let bookID = UUID()
+
+    private func makeWishes(_ count: Int, category: WishList.Category? = nil, completed: Int = 0) throws -> [Wish] {
+        try (0..<count).map { index in
+            try Wish(
+                id: UUID(),
+                bookID: bookID,
+                title: "Wish\(index)",
+                categoryID: category?.id,
+                completedDate: index < completed ? LocalDate(year: 2026, month: 12, day: 6) : nil,
+                sortIndex: index,
+                createdAt: Date(timeIntervalSince1970: 0),
+                updatedAt: Date(timeIntervalSince1970: 0)
+            )
+        }
+    }
+
+    /// 渡した内容を順に流し、最後に終わる。
+    private nonisolated func stream<Value: Sendable>(_ values: [Value], error: DomainError? = nil) -> AsyncThrowingStream<Value, any Error> {
+        AsyncThrowingStream { continuation in
+            values.forEach { continuation.yield($0) }
+            continuation.finish(throwing: error)
+        }
+    }
+
+    private func makeViewModel(
+        wishes: [[Wish]],
+        categories: [[WishList.Category]] = [[]],
+        error: DomainError? = nil
+    ) -> WishListViewModel {
+        var wishClient = WishClient.preview([])
+        wishClient.observe = { _ in stream(wishes, error: error) }
+        return WishListViewModel(
+            bookID: bookID,
+            wishClient: wishClient,
+            categoryClient: CategoryClient { _ in stream(categories) }
+        )
+    }
+
+    @Test(arguments: [(0, 1), (1, 1), (6, 1), (7, 2), (12, 2), (13, 3)])
+    func 件数に合わせてページに分ける(count: Int, pages: Int) async throws {
+        let wishes = try makeWishes(count)
+        let viewModel = makeViewModel(wishes: [wishes])
+        await viewModel.observe()
+
+        #expect(viewModel.phase == .loaded)
+        #expect(viewModel.pages.count == pages)
+        #expect(viewModel.pages.flatMap(\.self) == wishes)
+    }
+
+    @Test func ページは最初と最後で止まる() async throws {
+        let viewModel = makeViewModel(wishes: [try makeWishes(13)])
+        await viewModel.observe()
+
+        viewModel.goToPage(-1)
+        #expect(viewModel.currentPage == 0)
+        viewModel.goToPage(1)
+        #expect(viewModel.currentPage == 1)
+        viewModel.goToPage(99)
+        #expect(viewModel.currentPage == 2)
+    }
+
+    @Test func カテゴリで絞り込むと最初のページに戻り進捗は本全体のまま() async throws {
+        let categories = try WishList.Category.presets(for: bookID)
+        let travel = try makeWishes(8, category: categories[0], completed: 2)
+        let food = try makeWishes(3, category: categories[1])
+        let viewModel = makeViewModel(wishes: [travel + food], categories: [categories])
+        await viewModel.observe()
+        viewModel.goToPage(1)
+
+        viewModel.select(categoryID: categories[1].id)
+        #expect(viewModel.pages == [food])
+        #expect(viewModel.currentPage == 0)
+        #expect(viewModel.progress == WishProgress(completedCount: 2, totalCount: 11))
+
+        viewModel.select(categoryID: categories[2].id)
+        #expect(viewModel.pages == [[]])
+
+        viewModel.select(categoryID: nil)
+        #expect(viewModel.pages.flatMap(\.self) == travel + food)
+    }
+
+    @Test func Wishが減ってページがなくなると最後のページになる() async throws {
+        let (updates, continuation) = AsyncThrowingStream.makeStream(of: [Wish].self)
+        var wishClient = WishClient.preview([])
+        wishClient.observe = { _ in updates }
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient { _ in stream([[]]) })
+        let wishes = try makeWishes(13)
+        let observation = Task { await viewModel.observe() }
+        continuation.yield(wishes)
+        while viewModel.phase == .loading { await Task.yield() }
+        viewModel.goToPage(2)
+        #expect(viewModel.currentPage == 2)
+
+        continuation.yield(Array(wishes.prefix(6)))
+        continuation.finish()
+        await observation.value
+        #expect(viewModel.pages.count == 1)
+        #expect(viewModel.currentPage == 0)
+    }
+
+    @Test func 一ページの件数が変わっても見ていたWishのページにとどまる() async throws {
+        let wishes = try makeWishes(24)
+        let viewModel = makeViewModel(wishes: [wishes])
+        await viewModel.observe()
+        viewModel.goToPage(2) // 13件目から
+
+        viewModel.setPageSize(8)
+        #expect(viewModel.pages.count == 3)
+        #expect(viewModel.pages[viewModel.currentPage].contains(wishes[12]))
+
+        viewModel.setPageSize(0) // 画面がとても低いとき
+        #expect(viewModel.pages.count == 24)
+    }
+
+    @Test func 絞り込んでいたカテゴリがなくなるとすべてに戻る() async throws {
+        let categories = try WishList.Category.presets(for: bookID)
+        let (updates, continuation) = AsyncThrowingStream.makeStream(of: [WishList.Category].self)
+        var wishClient = WishClient.preview([])
+        wishClient.observe = { _ in stream([[]]) }
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient { _ in updates })
+        let observation = Task { await viewModel.observe() }
+        continuation.yield(categories)
+        while viewModel.phase == .loading { await Task.yield() }
+        viewModel.select(categoryID: categories[0].id)
+
+        continuation.yield(Array(categories.dropFirst()))
+        continuation.finish()
+        await observation.value
+        #expect(viewModel.selectedCategoryID == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func 失敗するとメッセージを出しやり直せる() async {
+        let viewModel = makeViewModel(wishes: [], error: .storage)
+        await viewModel.observe()
+        #expect(viewModel.phase == .failed(message: DomainError.storage.localizedDescription))
+
+        let attempt = viewModel.attempt
+        viewModel.retry()
+        #expect(viewModel.phase == .loading)
+        #expect(viewModel.attempt != attempt)
+    }
+}

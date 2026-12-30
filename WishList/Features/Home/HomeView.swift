@@ -6,14 +6,36 @@ struct HomeView: View {
     @State private var isCreatingBook = false
     /// 作ったばかりの本。本棚に並んだら、見える位置まで動かす。
     @State private var createdBookID: UUID?
+    /// 開いている本。`nil`は本棚を表示している。
+    @State private var openedBookID: UUID?
     private let bookClient: BookClient
+    private let wishClient: WishClient
+    private let categoryClient: CategoryClient
 
-    init(bookClient: BookClient, wishClient: WishClient) {
+    init(bookClient: BookClient, wishClient: WishClient, categoryClient: CategoryClient) {
         self.bookClient = bookClient
+        self.wishClient = wishClient
+        self.categoryClient = categoryClient
         _viewModel = State(initialValue: HomeViewModel(bookClient: bookClient, wishClient: wishClient))
     }
 
     var body: some View {
+        NavigationStack {
+            shelf
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(item: $openedBookID) { id in
+                    // idから引くことで、本を編集したときに開いている画面にも反映される。
+                    if let book = viewModel.personalBooks.first(where: { $0.id == id }) {
+                        BookDetailView(book: book, wishClient: wishClient, categoryClient: categoryClient)
+                    }
+                }
+        }
+        .tint(AppColor.textStrong)
+        // 本を開いている間も変更を受け取れるよう、NavigationStackの外側に付ける。
+        .task(id: viewModel.attempt) { await viewModel.observe() }
+    }
+
+    private var shelf: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AppSpacing.section) {
                 Text("My WishList")
@@ -40,7 +62,6 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $isCreatingBook) {
             BookCreationView(bookClient: bookClient) { createdBookID = $0 }
         }
-        .task(id: viewModel.attempt) { await viewModel.observe() }
     }
 
     @ViewBuilder
@@ -70,7 +91,8 @@ struct HomeView: View {
                 title: "Personal Books",
                 books: viewModel.personalBooks,
                 createdBookID: createdBookID,
-                progress: viewModel.progress(of:)
+                progress: viewModel.progress(of:),
+                open: { openedBookID = $0.id }
             )
         }
     }
@@ -82,6 +104,7 @@ private struct BookshelfSection: View {
     let books: [WishBook]
     let createdBookID: UUID?
     let progress: (WishBook) -> WishProgress
+    let open: (WishBook) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -111,13 +134,19 @@ private struct BookshelfSection: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: AppSpacing.shelfBook) {
                         ForEach(books) { book in
-                            BookCoverView(
-                                title: book.title,
-                                theme: book.themeColor,
-                                decoration: book.decoration,
-                                period: book.period,
-                                progress: progress(book)
-                            )
+                            Button {
+                                open(book)
+                            } label: {
+                                BookCoverView(
+                                    title: book.title,
+                                    theme: book.themeColor,
+                                    decoration: book.decoration,
+                                    period: book.period,
+                                    progress: progress(book)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("本を開く")
                             .containerRelativeFrame(.horizontal) { width, _ in
                                 AppSize.shelfBookWidth(in: width)
                             }
@@ -156,16 +185,16 @@ private struct BookshelfSection: View {
 #if DEBUG
 #Preview("本があるとき") {
     let books = WishBook.samples
-    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)))
+    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)), categoryClient: .preview([]))
 }
 
 #Preview("2冊のとき") {
     let books = Array(WishBook.samples.prefix(2))
-    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)))
+    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)), categoryClient: .preview([]))
 }
 
 #Preview("0冊のとき") {
-    HomeView(bookClient: .preview([]), wishClient: .preview([]))
+    HomeView(bookClient: .preview([]), wishClient: .preview([]), categoryClient: .preview([]))
 }
 
 #Preview("読み込みに失敗") {
@@ -174,13 +203,14 @@ private struct BookshelfSection: View {
             observe: { AsyncThrowingStream { $0.finish(throwing: DomainError.storage) } },
             save: { _ in }
         ),
-        wishClient: .preview([])
+        wishClient: .preview([]),
+        categoryClient: .preview([])
     )
 }
 
 #Preview("文字サイズ最大") {
     let books = WishBook.samples
-    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)))
+    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)), categoryClient: .preview([]))
         .dynamicTypeSize(.accessibility5)
 }
 #endif

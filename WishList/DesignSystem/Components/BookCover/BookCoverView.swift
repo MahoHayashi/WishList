@@ -18,6 +18,7 @@ struct BookCoverView: View {
             cover(scale: geometry.size.width / Self.baseSize.width)
         }
         .aspectRatio(Self.baseSize, contentMode: .fit)
+        .contentShape(.rect)
             // 文字がラベルからあふれないよう、標準より大きくしない。内容は読み上げでも分かる。
             .dynamicTypeSize(...DynamicTypeSize.large)
             .accessibilityElement(children: .ignore)
@@ -139,6 +140,7 @@ private struct BookCoverBase: View {
 struct ProgressBar: View {
     let fraction: Double
     let color: Color
+    var height: CGFloat = 5
 
     var body: some View {
         Capsule()
@@ -151,20 +153,26 @@ struct ProgressBar: View {
                 }
             }
             .clipShape(.capsule)
-            .frame(height: 5)
+            .frame(height: height)
             .accessibilityHidden(true)
     }
 }
 
 private struct DashedLine: View {
-    var body: some View {
-        Path { path in
-            path.move(to: CGPoint(x: 0, y: 0.5))
-            path.addLine(to: CGPoint(x: 1000, y: 0.5))
+    // 表紙より長く描くと、見た目を切り取っても、押せる範囲が表紙の外まで広がる。
+    private nonisolated struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            }
         }
-        .stroke(Color(.Palette.Illustration.dashedLine), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
-        .frame(height: 1)
-        .clipped()
+    }
+
+    var body: some View {
+        Line()
+            .stroke(Color(.Palette.Illustration.dashedLine), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+            .frame(height: 1)
     }
 }
 

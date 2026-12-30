@@ -18,6 +18,8 @@ enum AppFont: CaseIterable {
     case coverTitle
     /// 本を作る画面の、表紙の見本のタイトル
     case coverPreviewTitle
+    /// 本のページ番号
+    case pageNumber
     /// 入力した文字
     case input
     /// 選んだ値（開始・終了の年月）
@@ -44,7 +46,7 @@ enum AppFont: CaseIterable {
 
     var face: Face {
         switch self {
-        case .screenTitle, .chapterTitle, .sheetTitle, .sectionTitle, .bookNavigationTitle, .coverTitle, .coverPreviewTitle: .klee
+        case .screenTitle, .chapterTitle, .sheetTitle, .sectionTitle, .bookNavigationTitle, .coverTitle, .coverPreviewTitle, .pageNumber: .klee
         case .input, .caption, .coverPeriod: .zenMaru
         case .fieldValue, .button, .itemTitle, .chip, .tag: .zenMaruBold
         }
@@ -59,7 +61,7 @@ enum AppFont: CaseIterable {
         case .bookNavigationTitle: 17
         case .input, .fieldValue: 16
         case .button: 15
-        case .itemTitle: 14
+        case .itemTitle, .pageNumber: 14
         case .coverTitle, .chip: 13
         case .caption: 12
         case .tag, .coverPreviewTitle: 11
@@ -75,7 +77,7 @@ enum AppFont: CaseIterable {
         case .sheetTitle, .sectionTitle: .title3
         case .bookNavigationTitle: .headline
         case .input, .fieldValue: .body
-        case .button, .itemTitle: .subheadline
+        case .button, .itemTitle, .pageNumber: .subheadline
         case .coverTitle, .chip: .footnote
         case .caption: .caption
         case .tag, .coverPeriod, .coverPreviewTitle: .caption2
