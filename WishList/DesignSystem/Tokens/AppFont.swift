@@ -1,0 +1,84 @@
+import SwiftUI
+
+/// 文字の用途ごとの書体とサイズ。`.font(AppFont.screenTitle.font)`のように使う。
+///
+/// サイズは標準の文字サイズ設定のときの値で、Dynamic Typeに合わせて変わる。
+enum AppFont: CaseIterable {
+    /// 画面名（My WishList、Calendar）
+    case screenTitle
+    /// 章の見出し（WishList、WishBingo）、Profile
+    case chapterTitle
+    /// 作成画面とシートのタイトル
+    case sheetTitle
+    /// セクション、月、日付の見出し
+    case sectionTitle
+    /// 本の詳細のナビゲーションタイトル
+    case bookNavigationTitle
+    /// 表紙の本のタイトル
+    case coverTitle
+    /// 入力した文字
+    case input
+    /// ボタン、メニュー
+    case button
+    /// Wishのタイトル、入力項目の見出し
+    case itemTitle
+    /// チップ
+    case chip
+    /// 補足（日付、本の名前）
+    case caption
+    /// タグ、タブ名
+    case tag
+    /// 表紙の対象期間
+    case coverPeriod
+
+    /// フォントの内部名（PostScript名）。
+    enum Face: String, CaseIterable {
+        case klee = "KleeOne-SemiBold"
+        case zenMaru = "ZenMaruGothic-Medium"
+        case zenMaruBold = "ZenMaruGothic-Bold"
+    }
+
+    var face: Face {
+        switch self {
+        case .screenTitle, .chapterTitle, .sheetTitle, .sectionTitle, .bookNavigationTitle, .coverTitle: .klee
+        case .input, .caption, .coverPeriod: .zenMaru
+        case .button, .itemTitle, .chip, .tag: .zenMaruBold
+        }
+    }
+
+    var size: CGFloat {
+        switch self {
+        case .screenTitle: 27
+        case .chapterTitle: 24
+        case .sheetTitle: 19
+        case .sectionTitle: 18
+        case .bookNavigationTitle: 17
+        case .input: 16
+        case .button: 15
+        case .itemTitle: 14
+        case .coverTitle, .chip: 13
+        case .caption: 12
+        case .tag: 11
+        case .coverPeriod: 10
+        }
+    }
+
+    /// 文字サイズ設定を変えたときに、どの標準スタイルと同じ割合で変えるか。
+    private var relativeStyle: Font.TextStyle {
+        switch self {
+        case .screenTitle: .title
+        case .chapterTitle: .title2
+        case .sheetTitle, .sectionTitle: .title3
+        case .bookNavigationTitle: .headline
+        case .input: .body
+        case .button, .itemTitle: .subheadline
+        case .coverTitle, .chip: .footnote
+        case .caption: .caption
+        case .tag, .coverPeriod: .caption2
+        }
+    }
+
+    var font: Font {
+        .custom(face.rawValue, size: size, relativeTo: relativeStyle)
+    }
+}
