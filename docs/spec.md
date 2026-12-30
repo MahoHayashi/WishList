@@ -137,7 +137,7 @@ Homeの＋で個人／共有を選び、それぞれの「本を作る」画面�
 
 ### カテゴリ・検索・並び替え
 
-- プリセット：Travel / Food / Hobby / Study / Health / Relationship / Shopping / Other。
+- プリセット：Travel / Food / Hobby / Health / Study / Relationship / Shopping / Other。
 - ＋メニューの「カテゴリを追加」から本単位で独自カテゴリ（名前・絵文字）を追加。編集・削除も可能。削除時は該当WishをOtherに移動。
 - カテゴリチップで絞り込み。共有本ではカテゴリ定義を同期する。
 - 並び替え：作成順（初期値）、未達成優先、カテゴリ順、手動。達成しても通常は元の位置を維持。
