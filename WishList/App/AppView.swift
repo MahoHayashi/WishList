@@ -32,15 +32,8 @@ private struct StartupErrorView: View {
                 .font(AppFont.input.font)
                 .foregroundStyle(AppColor.text)
                 .multilineTextAlignment(.center)
-            Button(action: retry) {
-                Text("もう一度試す")
-                    .font(AppFont.button.font)
-                    .foregroundStyle(AppColor.textStrong)
-                    .padding(.horizontal, AppSpacing.cardPadding)
-                    .frame(minHeight: AppSize.minimumTapTarget)
-                    .background(AppColor.accent, in: .capsule)
-            }
-            .buttonStyle(.plain)
+            Button("もう一度試す", action: retry)
+                .buttonStyle(.primary)
         }
         .padding(AppSpacing.screenHorizontal)
     }
