@@ -95,7 +95,7 @@ private struct FlowerBurst: View {
 #Preview {
     @Previewable @State var count = 0
     VStack(spacing: 160) {
-        CelebrationToast(message: "Wishを叶えました！").id(count)
+        CelebrationToast(message: "すべてのWishを叶えました！").id(count)
         Button("もう一度") { count += 1 }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)

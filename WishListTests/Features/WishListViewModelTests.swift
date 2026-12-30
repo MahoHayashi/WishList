@@ -229,11 +229,25 @@ struct WishListViewModelTests {
         #expect(viewModel.celebration == nil)
     }
 
-    @Test func 続けて達成すると新しいお祝いだけが残る() async throws {
-        let wishes = try makeWishes(2)
+    @Test func 全部達成したときだけお祝いを出す() async throws {
+        let categories = try WishList.Category.presets(for: bookID)
+        var wishes = try makeWishes(3, category: categories[0], completed: 1)
+        wishes[1].categoryID = categories[1].id
+        let viewModel = makeViewModel(wishes: [wishes], categories: [categories])
+        await viewModel.observe()
+
+        // 絞り込んだ中では全部でも、本全体で残っていれば出さない。
+        viewModel.select(categoryID: categories[1].id)
+        await viewModel.toggleCompletion(wishID: wishes[1].id)
+        #expect(viewModel.completionCount == 1)
+        #expect(viewModel.celebration == nil)
+    }
+
+    @Test func もう一度全部達成すると新しいお祝いだけが残る() async throws {
+        let wishes = try makeWishes(2, completed: 1)
         let viewModel = makeViewModel(wishes: [wishes])
         await viewModel.observe()
-        await viewModel.toggleCompletion(wishID: wishes[0].id)
+        await viewModel.toggleCompletion(wishID: wishes[1].id)
         let first = try #require(viewModel.celebration)
         await viewModel.toggleCompletion(wishID: wishes[1].id)
         let second = try #require(viewModel.celebration)

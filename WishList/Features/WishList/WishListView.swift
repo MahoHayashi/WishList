@@ -58,6 +58,7 @@ struct WishListView: View {
             }
         }
         .overlay(alignment: .bottom) { celebrationToast }
+        .sensoryFeedback(.impact(weight: .light), trigger: viewModel.completionCount)
         .sensoryFeedback(.success, trigger: viewModel.celebration) { _, celebration in celebration != nil }
         .task(id: viewModel.celebration) {
             guard let celebration = viewModel.celebration else { return }
@@ -114,7 +115,7 @@ struct WishListView: View {
         .task(id: viewModel.attempt) { await viewModel.observe() }
     }
 
-    private static let celebrationMessage = "Wishを叶えました！"
+    private static let celebrationMessage = "すべてのWishを叶えました！"
 
     /// ページ番号の上に出す。下の行やボタンは、出ている間も押せる。
     private var celebrationToast: some View {
