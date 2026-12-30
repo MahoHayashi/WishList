@@ -20,15 +20,14 @@ struct HomeViewModelTests {
 
     /// 渡した一覧を順に流し、最後に終わる。
     private func makeClient(_ snapshots: [[WishBook]], error: DomainError? = nil) -> BookClient {
-        BookClient(
-            observe: {
-                AsyncThrowingStream { continuation in
-                    snapshots.forEach { continuation.yield($0) }
-                    continuation.finish(throwing: error)
-                }
-            },
-            save: { _ in }
-        )
+        var client = BookClient.preview([])
+        client.observe = {
+            AsyncThrowingStream { continuation in
+                snapshots.forEach { continuation.yield($0) }
+                continuation.finish(throwing: error)
+            }
+        }
+        return client
     }
 
     private func makeWishClient(_ snapshots: [[Wish]], error: DomainError? = nil) -> WishClient {

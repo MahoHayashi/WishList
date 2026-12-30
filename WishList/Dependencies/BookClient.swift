@@ -7,4 +7,9 @@ nonisolated struct BookClient: Sendable {
     var observe: @Sendable () -> AsyncThrowingStream<[WishBook], any Error>
     /// 同じidの本があれば更新し、なければ追加する。
     var save: @Sendable (WishBook) async throws -> Void
+    /// ゴミ箱の本を、Wish、カテゴリ、思い出、写真ごと完全に削除する。
+    /// ゴミ箱にない本には`DomainError.notFound`を投げる。
+    var delete: @Sendable (_ bookID: UUID) async throws -> Void
+    /// ゴミ箱に入れてから30日たった本を、すべて完全に削除する。
+    var deleteExpired: @Sendable (_ now: Date) async throws -> Void
 }

@@ -145,7 +145,9 @@ struct BookCreationView: View {
 #Preview("保存に失敗") {
     BookCreationView(bookClient: BookClient(
         observe: { AsyncThrowingStream { $0.finish() } },
-        save: { _ in throw DomainError.storage }
+        save: { _ in throw DomainError.storage },
+        delete: { _ in },
+        deleteExpired: { _ in }
     )) { _ in }
 }
 

@@ -22,7 +22,7 @@ struct LocalRepositoryBookTests {
     }
 
     private func makeClient(at location: LocalStore.Location = .inMemory) async throws -> BookClient {
-        .local(await .make(container: try LocalStore.makeContainer(at: location)))
+        .local(await .make(container: try LocalStore.makeContainer(at: location)), photoStore: PhotoStore(folder: .temporaryDirectory))
     }
 
     /// 今保存されている一覧。
@@ -111,7 +111,7 @@ struct LocalRepositoryBookTests {
         ))
         try context.save()
 
-        let client = BookClient.local(await .make(container: container))
+        let client = BookClient.local(await .make(container: container), photoStore: PhotoStore(folder: .temporaryDirectory))
         await #expect(throws: DomainError.storage) {
             try await currentBooks(client)
         }

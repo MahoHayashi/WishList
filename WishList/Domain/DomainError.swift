@@ -14,6 +14,8 @@ nonisolated enum ValidationError: Error, Equatable, Sendable {
     case emptyWishTitle
     case emptyCategoryName
     case periodEndsBeforeStart
+    case tooManyPhotos
+    case unreadablePhoto
 }
 
 nonisolated extension DomainError: LocalizedError {
@@ -33,6 +35,8 @@ nonisolated extension ValidationError {
         case .emptyWishTitle: "叶えたいことを入力してください。"
         case .emptyCategoryName: "カテゴリの名前を入力してください。"
         case .periodEndsBeforeStart: "終了は開始と同じか、後の年月にしてください。"
+        case .tooManyPhotos: "写真は\(WishMemory.maximumPhotoCount)枚まで追加できます。"
+        case .unreadablePhoto: "この写真は読み込めませんでした。別の写真をお試しください。"
         }
     }
 }

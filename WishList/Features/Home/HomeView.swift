@@ -201,7 +201,9 @@ private struct BookshelfSection: View {
     HomeView(
         bookClient: BookClient(
             observe: { AsyncThrowingStream { $0.finish(throwing: DomainError.storage) } },
-            save: { _ in }
+            save: { _ in },
+            delete: { _ in },
+            deleteExpired: { _ in }
         ),
         wishClient: .preview([]),
         categoryClient: .preview([])

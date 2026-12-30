@@ -6,6 +6,8 @@ nonisolated struct AppDependencies: Sendable {
     let bookClient: BookClient
     let wishClient: WishClient
     let categoryClient: CategoryClient
+    let memoryClient: MemoryClient
+    let photoClient: PhotoClient
 
     /// 本番用。データベースを開くのに時間がかかることがあるため、メインの外で行う。
     @concurrent
@@ -13,16 +15,33 @@ nonisolated struct AppDependencies: Sendable {
         do {
             let container = try LocalStore.makeContainer(at: storeLocation)
             let repository = await LocalRepository.make(container: container)
-            return AppDependencies(
-                bookClient: .local(repository),
-                wishClient: .local(repository),
-                categoryClient: .local(repository)
-            )
+            let photoStore = try makePhotoStore()
+            // 追加の途中で閉じられた写真などを片付ける。画面を出す前なので、使っている写真は消えない。
+            await photoStore.removeFiles(except: try await repository.allPhotos())
+            return AppDependencies(repository: repository, photoStore: photoStore)
         } catch {
             Logger(subsystem: "app.hayashi.mapoko.WishList", category: "AppDependencies")
                 .error("データベースを開けない: \(error)")
             throw DomainError.storage
         }
+    }
+
+    init(repository: LocalRepository, photoStore: PhotoStore) {
+        bookClient = .local(repository, photoStore: photoStore)
+        wishClient = .local(repository, photoStore: photoStore)
+        categoryClient = .local(repository)
+        memoryClient = .local(repository, photoStore: photoStore)
+        photoClient = .local(photoStore)
+    }
+
+    private static func makePhotoStore() throws -> PhotoStore {
+        #if DEBUG
+        // メモリに保存するときに標準のフォルダを使うと、端末に残っている写真を「使われていない」として消してしまう。
+        if case .inMemory = storeLocation {
+            return PhotoStore(folder: FileManager.default.temporaryDirectory.appending(path: "Photos"))
+        }
+        #endif
+        return try .standard()
     }
 
     private static var storeLocation: LocalStore.Location {

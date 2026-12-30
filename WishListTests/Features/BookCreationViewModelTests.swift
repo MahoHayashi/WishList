@@ -9,8 +9,10 @@ struct BookCreationViewModelTests {
     private let now = Date(timeIntervalSince1970: 1_798_642_800)
 
     private func makeViewModel(save: @escaping @Sendable (WishBook) async throws -> Void = { _ in }) throws -> BookCreationViewModel {
-        BookCreationViewModel(
-            bookClient: BookClient(observe: { AsyncThrowingStream { $0.finish() } }, save: save),
+        var bookClient = BookClient.preview([])
+        bookClient.save = save
+        return BookCreationViewModel(
+            bookClient: bookClient,
             timeZone: try #require(TimeZone(identifier: "Asia/Tokyo")),
             now: { [now] in now },
             makeID: { [id] in id }

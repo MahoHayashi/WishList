@@ -48,4 +48,20 @@ struct WishBookTests {
             try BookPeriod(start: start, end: end)
         }
     }
+
+    @Test(arguments: [(0.0, 30, false), (0.5, 30, false), (1.0, 29, false), (29.9, 1, false), (30.0, 0, true), (40.0, 0, true), (-2.0, 30, false)])
+    func ゴミ箱の残り日数と期限(elapsedDays: Double, remaining: Int, isExpired: Bool) throws {
+        let deletedAt = Date(timeIntervalSince1970: 0)
+        var book = try WishBook(
+            id: UUID(), title: "本", type: .personal, themeColor: .sage, decoration: .plain, period: nil,
+            createdAt: deletedAt, updatedAt: deletedAt, deletedAt: deletedAt
+        )
+        let now = deletedAt.addingTimeInterval(elapsedDays * 86_400)
+        #expect(book.remainingTrashDays(at: now) == remaining)
+        #expect(book.isTrashExpired(at: now) == isExpired)
+
+        book.deletedAt = nil
+        #expect(book.remainingTrashDays(at: now) == nil)
+        #expect(!book.isTrashExpired(at: now))
+    }
 }
