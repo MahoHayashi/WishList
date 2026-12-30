@@ -41,8 +41,8 @@ struct WishAddViewModelTests {
         #expect(await viewModel.save() == nil)
     }
 
-    @Test(arguments: [WishAddViewModel.DateKind.none, .planned, .due])
-    func 選んだ種類の日付だけを保存する(kind: WishAddViewModel.DateKind) async throws {
+    @Test(arguments: [WishDateKind.none, .planned, .due])
+    func 選んだ種類の日付だけを保存する(kind: WishDateKind) async throws {
         let recorder = Recorder<Wish>()
         let viewModel = try makeViewModel(categoryID: categoryID, save: { await recorder.record($0) })
         #expect(viewModel.date.string == "2026-12-31")

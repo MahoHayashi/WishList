@@ -48,17 +48,7 @@ struct WishAddView: View {
                 selectedColor: theme.cover,
                 toggle: viewModel.toggleCategory
             )
-            VStack(alignment: .leading, spacing: AppSpacing.formInner) {
-                FormItemTitle("日付の指定")
-                SegmentedControl(
-                    label: "日付の指定",
-                    options: [(.none, "指定なし"), (.planned, "予定日"), (.due, "期限")],
-                    selection: $viewModel.dateKind
-                )
-                if viewModel.dateKind != .none {
-                    LocalDateField(label: viewModel.dateKind == .planned ? "予定日" : "期限", value: $viewModel.date)
-                }
-            }
+            WishDatePicker(kind: $viewModel.dateKind, date: $viewModel.date)
         }
     }
 

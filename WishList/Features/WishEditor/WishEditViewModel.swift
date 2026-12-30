@@ -8,9 +8,8 @@ final class WishEditViewModel {
     var title: String
     /// `nil`はカテゴリ未選択。
     private(set) var categoryID: UUID?
-    /// 予定日と期限は、両方付けられる。
-    var plannedDate: LocalDate?
-    var dueDate: LocalDate?
+    var dateKind: WishDateKind
+    var date: LocalDate
     /// 保存や削除に失敗したときのメッセージ。画面が閉じると`nil`に戻す。
     var errorMessage: String?
     private(set) var errorTitle = ""
@@ -18,7 +17,6 @@ final class WishEditViewModel {
 
     private let wish: Wish
     private let wishClient: WishClient
-    private let timeZone: TimeZone
     private let now: () -> Date
 
     init(
@@ -29,16 +27,12 @@ final class WishEditViewModel {
     ) {
         self.wish = wish
         self.wishClient = wishClient
-        self.timeZone = timeZone
         self.now = now
         title = wish.title
         categoryID = wish.categoryID
-        plannedDate = wish.plannedDate
-        dueDate = wish.dueDate
+        dateKind = wish.plannedDate != nil ? .planned : wish.dueDate != nil ? .due : .none
+        date = wish.plannedDate ?? wish.dueDate ?? LocalDate(now(), in: timeZone)
     }
-
-    /// 日付を付けたときの初期値。
-    var today: LocalDate { LocalDate(now(), in: timeZone) }
 
     var canSave: Bool {
         !isSaving && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -56,8 +50,8 @@ final class WishEditViewModel {
             var edited = wish
             try edited.rename(to: title)
             edited.categoryID = categoryID
-            edited.plannedDate = plannedDate
-            edited.dueDate = dueDate
+            edited.plannedDate = dateKind == .planned ? date : nil
+            edited.dueDate = dateKind == .due ? date : nil
             edited.updatedAt = now()
             try await wishClient.save(edited)
         }

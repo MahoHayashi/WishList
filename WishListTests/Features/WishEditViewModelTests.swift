@@ -24,7 +24,7 @@ struct WishEditViewModelTests {
         WishEditViewModel(wish: wish, wishClient: client, now: { [now] in now })
     }
 
-    @Test func 編集した内容だけが変わり予定日と期限を両方付けられる() async throws {
+    @Test func 編集した内容だけが変わり予定日を期限に変えられる() async throws {
         let wish = try makeWish()
         let saved = AsyncStream.makeStream(of: Wish.self)
         var client = WishClient.preview([])
@@ -32,24 +32,41 @@ struct WishEditViewModelTests {
         let viewModel = makeViewModel(wish, client: client)
         #expect(viewModel.title == wish.title)
         #expect(viewModel.categoryID == wish.categoryID)
-        #expect(viewModel.plannedDate == wish.plannedDate)
-        #expect(viewModel.dueDate == nil)
+        #expect(viewModel.dateKind == .planned)
+        #expect(viewModel.date == wish.plannedDate)
 
         let dueDate = try #require(LocalDate(string: "2027-02-28"))
         viewModel.title = " ラザニアを作る "
         viewModel.toggleCategory(try #require(wish.categoryID))
-        viewModel.dueDate = dueDate
+        viewModel.dateKind = .due
+        viewModel.date = dueDate
         #expect(await viewModel.save())
         saved.continuation.finish()
 
         var expected = wish
         try expected.rename(to: "ラザニアを作る")
         expected.categoryID = nil
+        expected.plannedDate = nil
         expected.dueDate = dueDate
         expected.updatedAt = now
         var results: [Wish] = []
         for await value in saved.stream { results.append(value) }
         #expect(results == [expected])
+    }
+
+    @Test func 付いている日付の種類から始まり日付がなければ今日にする() throws {
+        let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        var wish = try makeWish()
+        wish.plannedDate = nil
+        wish.dueDate = LocalDate(string: "2027-03-31")
+        let withDue = WishEditViewModel(wish: wish, wishClient: .preview([]), timeZone: tokyo, now: { [now] in now })
+        #expect(withDue.dateKind == .due)
+        #expect(withDue.date == wish.dueDate)
+
+        wish.dueDate = nil
+        let withoutDate = WishEditViewModel(wish: wish, wishClient: .preview([]), timeZone: tokyo, now: { [now] in now })
+        #expect(withoutDate.dateKind == .none)
+        #expect(withoutDate.date.string == "2026-12-31")
     }
 
     @Test func 叶えたいことが空だと保存できない() async throws {

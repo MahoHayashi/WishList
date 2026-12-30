@@ -25,7 +25,7 @@ struct WishEditView: View {
                 close: { dismiss() },
                 submit: { run(viewModel.save) }
             ),
-            height: 640,
+            height: 610,
             isSaving: viewModel.isSaving,
             errorTitle: viewModel.errorTitle,
             errorMessage: $viewModel.errorMessage
@@ -42,28 +42,8 @@ struct WishEditView: View {
                 selectedColor: theme.cover,
                 toggle: viewModel.toggleCategory
             )
-            dateItem("予定日", value: $viewModel.plannedDate)
-            dateItem("期限", value: $viewModel.dueDate)
+            WishDatePicker(kind: $viewModel.dateKind, date: $viewModel.date)
             deleteButton
-        }
-    }
-
-    /// 付けるかどうかのスイッチ。オンのときだけ日付の欄を出す。
-    private func dateItem(_ title: String, value: Binding<LocalDate?>) -> some View {
-        VStack(alignment: .leading, spacing: AppSpacing.formInner) {
-            Toggle(isOn: Binding(
-                get: { value.wrappedValue != nil },
-                set: { value.wrappedValue = $0 ? viewModel.today : nil }
-            )) {
-                Text(title)
-                    .font(AppFont.itemTitle.font)
-                    .foregroundStyle(AppColor.text)
-            }
-            .tint(AppColor.accentText)
-            .frame(minHeight: AppSize.minimumTapTarget)
-            if let date = value.wrappedValue {
-                LocalDateField(label: title, value: Binding(get: { date }, set: { value.wrappedValue = $0 }))
-            }
         }
     }
 
