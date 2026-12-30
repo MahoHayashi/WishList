@@ -5,6 +5,7 @@ import OSLog
 nonisolated struct AppDependencies: Sendable {
     let bookClient: BookClient
     let wishClient: WishClient
+    let categoryClient: CategoryClient
 
     /// 本番用。データベースを開くのに時間がかかることがあるため、メインの外で行う。
     @concurrent
@@ -12,7 +13,11 @@ nonisolated struct AppDependencies: Sendable {
         do {
             let container = try LocalStore.makeContainer(at: storeLocation)
             let repository = await LocalRepository.make(container: container)
-            return AppDependencies(bookClient: .local(repository), wishClient: .local(repository))
+            return AppDependencies(
+                bookClient: .local(repository),
+                wishClient: .local(repository),
+                categoryClient: .local(repository)
+            )
         } catch {
             Logger(subsystem: "app.hayashi.mapoko.WishList", category: "AppDependencies")
                 .error("データベースを開けない: \(error)")
