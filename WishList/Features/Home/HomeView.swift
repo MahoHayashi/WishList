@@ -8,9 +8,9 @@ struct HomeView: View {
     @State private var createdBookID: UUID?
     private let bookClient: BookClient
 
-    init(bookClient: BookClient) {
+    init(bookClient: BookClient, wishClient: WishClient) {
         self.bookClient = bookClient
-        _viewModel = State(initialValue: HomeViewModel(bookClient: bookClient))
+        _viewModel = State(initialValue: HomeViewModel(bookClient: bookClient, wishClient: wishClient))
     }
 
     var body: some View {
@@ -66,7 +66,12 @@ struct HomeView: View {
             .padding(.horizontal, AppSpacing.screenHorizontal)
             .padding(.top, AppSpacing.emptyStateTop)
         case .loaded:
-            BookshelfSection(title: "Personal Books", books: viewModel.personalBooks, createdBookID: createdBookID)
+            BookshelfSection(
+                title: "Personal Books",
+                books: viewModel.personalBooks,
+                createdBookID: createdBookID,
+                progress: viewModel.progress(of:)
+            )
         }
     }
 }
@@ -76,6 +81,7 @@ private struct BookshelfSection: View {
     let title: String
     let books: [WishBook]
     let createdBookID: UUID?
+    let progress: (WishBook) -> WishProgress
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -110,8 +116,7 @@ private struct BookshelfSection: View {
                                 theme: book.themeColor,
                                 decoration: book.decoration,
                                 period: book.period,
-                                // Wishを保存できるようになったら、実際の数にする。
-                                progress: WishProgress(wishes: [])
+                                progress: progress(book)
                             )
                             .containerRelativeFrame(.horizontal) { width, _ in
                                 AppSize.shelfBookWidth(in: width)
@@ -150,26 +155,32 @@ private struct BookshelfSection: View {
 
 #if DEBUG
 #Preview("本があるとき") {
-    HomeView(bookClient: .preview(WishBook.samples))
+    let books = WishBook.samples
+    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)))
 }
 
 #Preview("2冊のとき") {
-    HomeView(bookClient: .preview(Array(WishBook.samples.prefix(2))))
+    let books = Array(WishBook.samples.prefix(2))
+    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)))
 }
 
 #Preview("0冊のとき") {
-    HomeView(bookClient: .preview([]))
+    HomeView(bookClient: .preview([]), wishClient: .preview([]))
 }
 
 #Preview("読み込みに失敗") {
-    HomeView(bookClient: BookClient(
-        observe: { AsyncThrowingStream { $0.finish(throwing: DomainError.storage) } },
-        save: { _ in }
-    ))
+    HomeView(
+        bookClient: BookClient(
+            observe: { AsyncThrowingStream { $0.finish(throwing: DomainError.storage) } },
+            save: { _ in }
+        ),
+        wishClient: .preview([])
+    )
 }
 
 #Preview("文字サイズ最大") {
-    HomeView(bookClient: .preview(WishBook.samples))
+    let books = WishBook.samples
+    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)))
         .dynamicTypeSize(.accessibility5)
 }
 #endif

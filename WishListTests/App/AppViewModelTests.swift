@@ -17,7 +17,8 @@ struct AppViewModelTests {
             callCount += 1
             if callCount <= failures { throw DomainError.storage }
             let container = try LocalStore.makeContainer(at: .inMemory)
-            return AppDependencies(bookClient: .local(await .make(container: container)))
+            let repository = await LocalRepository.make(container: container)
+            return AppDependencies(bookClient: .local(repository), wishClient: .local(repository))
         }
     }
 
