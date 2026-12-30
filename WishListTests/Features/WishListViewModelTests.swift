@@ -146,4 +146,31 @@ struct WishListViewModelTests {
         #expect(viewModel.phase == .loading)
         #expect(viewModel.attempt != attempt)
     }
+
+    @Test func 追加したWishのページを開き絞り込みで隠れるときはすべてに戻す() async throws {
+        let categories = try WishList.Category.presets(for: bookID)
+        let wishes = try makeWishes(13, category: categories[0])
+        let viewModel = makeViewModel(wishes: [wishes], categories: [categories])
+        await viewModel.observe()
+
+        viewModel.select(categoryID: categories[0].id)
+        viewModel.reveal(wishID: wishes[12].id)
+        #expect(viewModel.selectedCategoryID == categories[0].id)
+        #expect(viewModel.currentPage == 2)
+
+        viewModel.select(categoryID: categories[1].id)
+        viewModel.reveal(wishID: wishes[7].id)
+        #expect(viewModel.selectedCategoryID == nil)
+        #expect(viewModel.currentPage == 1)
+    }
+
+    @Test func 追加したWishが後から届いてもそのページを開く() async throws {
+        let wishes = try makeWishes(7)
+        let viewModel = makeViewModel(wishes: [Array(wishes.prefix(6)), wishes])
+        viewModel.reveal(wishID: wishes[6].id)
+        await viewModel.observe()
+        #expect(viewModel.currentPage == 1)
+        #expect(viewModel.nextWishSortIndex == 7)
+        #expect(viewModel.nextCategorySortIndex == 0)
+    }
 }
