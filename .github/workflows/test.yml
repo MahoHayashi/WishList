@@ -1,0 +1,57 @@
+name: ビルドと単体テスト
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# 同じPRに続けてプッシュしたら、古いほうは止める
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ビルドと単体テスト
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      # 手元と同じ版に固定する。Xcodeを上げたら、下のシミュレータのOSと一緒に変える
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # この設定が混ざると、そのフォルダのテストがエラーなしで実行されなくなる
+      - name: テストのフォルダが対象から外れていないか確認
+        run: |
+          if grep -n 'opaque-folders' WishList.xcodeproj/project.xcproj; then
+            echo '::error::project.xcprojにopaque-foldersがあります。テストが実行されなくなるため、取り消してください。'
+            exit 1
+          fi
+
+      - name: ビルド
+        run: |
+          xcodebuild build-for-testing \
+            -project WishList.xcodeproj -scheme WishList \
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" -quiet
+
+      - name: 単体テスト
+        run: |
+          xcodebuild test-without-building \
+            -project WishList.xcodeproj -scheme WishList \
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/WishListTests.xcresult" \
+            -only-testing:WishListTests
+
+      - name: 失敗したときは結果を残す
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: WishListTests.xcresult
+          path: ${{ runner.temp }}/WishListTests.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
