@@ -32,6 +32,30 @@ final class WishListUITests: XCTestCase {
         XCTAssertFalse(app.buttons["もう一度試す"].waitForExistence(timeout: 2))
     }
 
+    /// 0冊の状態から本を作ると、本棚に並ぶこと。
+    @MainActor
+    func testCreateBook() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-inMemoryStore"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["まだ本がありません"].waitForExistence(timeout: 5))
+        app.buttons["本を作る"].firstMatch.tap()
+
+        let titleField = app.textFields["本のタイトル、必須"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["完了"].firstMatch.isEnabled)
+        titleField.tap()
+        titleField.typeText("Trip 2027")
+        app.buttons["セージ"].tap()
+        app.buttons["花束"].tap()
+        app.buttons["完了"].firstMatch.tap()
+
+        XCTAssertTrue(app.buttons["完了"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["Trip 2027"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["まだ本がありません"].exists)
+    }
+
     @MainActor
     func testLaunchPerformance() throws {
         // This measures how long it takes to launch your application.
