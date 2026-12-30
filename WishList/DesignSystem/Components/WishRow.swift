@@ -9,6 +9,7 @@ struct WishRow: View {
     let edit: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
@@ -54,15 +55,24 @@ struct WishRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            stamp
+        }
+        .padding(.trailing, 10)
+    }
+
+    /// 達成すると、上から押されるように出る花のスタンプ。
+    private var stamp: some View {
+        ZStack {
             if wish.isCompleted {
                 FlowerIllustration(
                     petal: Color(.Palette.Illustration.stampPink),
                     center: Color(.Palette.Illustration.flowerGold),
                     size: 30
                 )
+                .transition(reduceMotion ? .opacity : .scale(scale: 2.2).combined(with: .opacity))
             }
         }
-        .padding(.trailing, 10)
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.4, bounce: 0.45), value: wish.isCompleted)
     }
 
     /// 達成したかどうかの印。
