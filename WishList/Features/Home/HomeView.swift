@@ -3,8 +3,13 @@ import SwiftUI
 /// 本棚。
 struct HomeView: View {
     @State private var viewModel: HomeViewModel
+    @State private var isCreatingBook = false
+    /// 作ったばかりの本。本棚に並んだら、見える位置まで動かす。
+    @State private var createdBookID: UUID?
+    private let bookClient: BookClient
 
     init(bookClient: BookClient) {
+        self.bookClient = bookClient
         _viewModel = State(initialValue: HomeViewModel(bookClient: bookClient))
     }
 
@@ -16,14 +21,25 @@ struct HomeView: View {
                     .foregroundStyle(AppColor.textStrong)
                     .frame(minHeight: AppSize.minimumTapTarget)
                     .accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, AppSpacing.screenHorizontal)
+                    .padding(.leading, AppSpacing.screenHorizontal)
+                    // 右上の「＋」と重ならないようにする。
+                    .padding(.trailing, AppSpacing.screenHorizontal + AppSize.minimumTapTarget + AppSpacing.cardGap)
                 // 本棚は画面の端まで広げるため、左右の余白は中身ごとに付ける。
                 content
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, AppSpacing.section)
         }
+        .overlay(alignment: .topTrailing) {
+            if viewModel.phase == .loaded {
+                CircleIconButton(systemImage: "plus", label: "本を作る") { isCreatingBook = true }
+                    .padding(.trailing, AppSpacing.screenHorizontal)
+            }
+        }
         .background(AppColor.background)
+        .fullScreenCover(isPresented: $isCreatingBook) {
+            BookCreationView(bookClient: bookClient) { createdBookID = $0 }
+        }
         .task(id: viewModel.attempt) { await viewModel.observe() }
     }
 
@@ -38,14 +54,19 @@ struct HomeView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, AppSpacing.screenHorizontal)
         case .loaded where viewModel.personalBooks.isEmpty:
-            Text("まだ本がありません")
-                .font(AppFont.input.font)
-                .foregroundStyle(AppColor.textSub)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, AppSpacing.screenHorizontal)
-                .padding(.top, AppSpacing.emptyStateTop)
+            VStack(spacing: AppSpacing.cardPadding) {
+                Text("まだ本がありません")
+                    .font(AppFont.input.font)
+                    .foregroundStyle(AppColor.textSub)
+                    .multilineTextAlignment(.center)
+                Button("本を作る") { isCreatingBook = true }
+                    .buttonStyle(.primary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, AppSpacing.screenHorizontal)
+            .padding(.top, AppSpacing.emptyStateTop)
         case .loaded:
-            BookshelfSection(title: "Personal Books", books: viewModel.personalBooks)
+            BookshelfSection(title: "Personal Books", books: viewModel.personalBooks, createdBookID: createdBookID)
         }
     }
 }
@@ -54,6 +75,14 @@ struct HomeView: View {
 private struct BookshelfSection: View {
     let title: String
     let books: [WishBook]
+    let createdBookID: UUID?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 作った本が本棚に並ぶまでは`nil`。
+    private var bookToReveal: UUID? {
+        books.contains { $0.id == createdBookID } ? createdBookID : nil
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.cardGap) {
@@ -72,29 +101,37 @@ private struct BookshelfSection: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
 
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: AppSpacing.shelfBook) {
-                    ForEach(books) { book in
-                        BookCoverView(
-                            title: book.title,
-                            theme: book.themeColor,
-                            decoration: book.decoration,
-                            period: book.period,
-                            // Wishを保存できるようになったら、実際の数にする。
-                            progress: WishProgress(wishes: [])
-                        )
-                        .containerRelativeFrame(.horizontal) { width, _ in
-                            AppSize.shelfBookWidth(in: width)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: AppSpacing.shelfBook) {
+                        ForEach(books) { book in
+                            BookCoverView(
+                                title: book.title,
+                                theme: book.themeColor,
+                                decoration: book.decoration,
+                                period: book.period,
+                                // Wishを保存できるようになったら、実際の数にする。
+                                progress: WishProgress(wishes: [])
+                            )
+                            .containerRelativeFrame(.horizontal) { width, _ in
+                                AppSize.shelfBookWidth(in: width)
+                            }
                         }
                     }
+                    .padding(.horizontal, AppSpacing.screenHorizontal)
                 }
-                .padding(.horizontal, AppSpacing.screenHorizontal)
+                .scrollIndicators(.hidden)
+                // 2冊までは画面に収まるので、横に動かないようにする。
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                // 本の影が切れないようにする。
+                .scrollClipDisabled()
+                .onChange(of: bookToReveal, initial: true) { _, id in
+                    guard let id else { return }
+                    withAnimation(reduceMotion ? nil : .easeOut) {
+                        proxy.scrollTo(id, anchor: .center)
+                    }
+                }
             }
-            .scrollIndicators(.hidden)
-            // 2冊までは画面に収まるので、横に動かないようにする。
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            // 本の影が切れないようにする。
-            .scrollClipDisabled()
         }
     }
 
