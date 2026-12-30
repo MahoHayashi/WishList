@@ -23,6 +23,8 @@ final class WishListViewModel {
     private var hasCategories = false
     private var requestedPage = 0
     private var pageSize = 6
+    /// 追加したばかりのWish。一覧に届いたら、そのページを開く。
+    private var wishToReveal: UUID?
     private let bookID: UUID
     private let wishClient: WishClient
     private let categoryClient: CategoryClient
@@ -50,6 +52,10 @@ final class WishListViewModel {
     /// 今のページ。0から数える。件数が減ってページがなくなったら、最後のページにする。
     var currentPage: Int { min(requestedPage, pages.count - 1) }
 
+    /// 次に追加するWishとカテゴリの並び順。最後に並べる。
+    var nextWishSortIndex: Int { ((wishes ?? []).map(\.sortIndex).max() ?? -1) + 1 }
+    var nextCategorySortIndex: Int { (categories.map(\.sortIndex).max() ?? -1) + 1 }
+
     func category(of wish: Wish) -> Category? {
         categories.first { $0.id == wish.categoryID }
     }
@@ -74,6 +80,19 @@ final class WishListViewModel {
         let firstVisibleIndex = currentPage * pageSize
         pageSize = newSize
         goToPage(firstVisibleIndex / newSize)
+    }
+
+    /// 追加したWishのあるページを開く。絞り込みで隠れるときは「すべて」に戻す。
+    func reveal(wishID: UUID) {
+        wishToReveal = wishID
+        revealIfPossible()
+    }
+
+    private func revealIfPossible() {
+        guard let wishToReveal, let wish = wishes?.first(where: { $0.id == wishToReveal }) else { return }
+        if selectedCategoryID != nil, wish.categoryID != selectedCategoryID { select(categoryID: nil) }
+        if let page = pages.firstIndex(where: { $0.contains(wish) }) { goToPage(page) }
+        self.wishToReveal = nil
     }
 
     // MARK: - 購読
@@ -105,6 +124,7 @@ final class WishListViewModel {
     private func observeWishes() async throws {
         for try await wishes in wishClient.observe(bookID) {
             self.wishes = wishes
+            revealIfPossible()
             showIfReady()
         }
     }

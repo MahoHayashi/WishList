@@ -8,8 +8,10 @@ enum AppFont: CaseIterable {
     case screenTitle
     /// 章の見出し（WishList、WishBingo）、Profile
     case chapterTitle
-    /// 作成画面とシートのタイトル
+    /// 本を作る画面と、年月を選ぶシートのタイトル
     case sheetTitle
+    /// Wishやカテゴリを入力するシートのタイトル。入力項目の見出しと同じ書体にする。
+    case formSheetTitle
     /// セクション、月、日付の見出し
     case sectionTitle
     /// 本の詳細のナビゲーションタイトル
@@ -48,7 +50,7 @@ enum AppFont: CaseIterable {
         switch self {
         case .screenTitle, .chapterTitle, .sheetTitle, .sectionTitle, .bookNavigationTitle, .coverTitle, .coverPreviewTitle, .pageNumber: .klee
         case .input, .caption, .coverPeriod: .zenMaru
-        case .fieldValue, .button, .itemTitle, .chip, .tag: .zenMaruBold
+        case .formSheetTitle, .fieldValue, .button, .itemTitle, .chip, .tag: .zenMaruBold
         }
     }
 
@@ -56,7 +58,7 @@ enum AppFont: CaseIterable {
         switch self {
         case .screenTitle: 27
         case .chapterTitle: 24
-        case .sheetTitle: 19
+        case .sheetTitle, .formSheetTitle: 19
         case .sectionTitle: 18
         case .bookNavigationTitle: 17
         case .input, .fieldValue: 16
@@ -74,7 +76,7 @@ enum AppFont: CaseIterable {
         switch self {
         case .screenTitle: .title
         case .chapterTitle: .title2
-        case .sheetTitle, .sectionTitle: .title3
+        case .sheetTitle, .formSheetTitle, .sectionTitle: .title3
         case .bookNavigationTitle: .headline
         case .input, .fieldValue: .body
         case .button, .itemTitle, .pageNumber: .subheadline

@@ -3,11 +3,20 @@ import SwiftUI
 /// 本の「WishList」の章。`BookPageView`の中に置く。
 struct WishListView: View {
     @State private var viewModel: WishListViewModel
+    private let bookID: UUID
     private let theme: BookThemeColor
+    private let wishClient: WishClient
+    private let categoryClient: CategoryClient
+
+    @State private var isAddingWish = false
+    @State private var isAddingCategory = false
+    /// 追加したばかりのカテゴリ。チップに並んだら、見える位置まで動かす。
+    @State private var addedCategoryID: UUID?
 
     /// 文字サイズの設定に合わせて、行も高くする。
     @ScaledMetric(relativeTo: .subheadline) private var scaledRowHeight = AppSize.wishRowHeight
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// チップを横にスクロールした位置。めくっている間の画像でも、同じ位置に描く。
     @State private var chipsOffset: CGFloat = 0
 
@@ -17,7 +26,10 @@ struct WishListView: View {
     }
 
     init(book: WishBook, wishClient: WishClient, categoryClient: CategoryClient) {
+        bookID = book.id
         theme = book.themeColor
+        self.wishClient = wishClient
+        self.categoryClient = categoryClient
         _viewModel = State(initialValue: WishListViewModel(
             bookID: book.id,
             wishClient: wishClient,
@@ -44,6 +56,33 @@ struct WishListView: View {
                 }
             }
         }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { addMenu }
+        }
+        .sheet(isPresented: $isAddingWish) {
+            WishAddView(
+                viewModel: WishAddViewModel(
+                    bookID: bookID,
+                    categoryID: viewModel.selectedCategoryID,
+                    sortIndex: viewModel.nextWishSortIndex,
+                    wishClient: wishClient
+                ),
+                categories: viewModel.categories,
+                theme: theme,
+                onAdd: viewModel.reveal(wishID:)
+            )
+        }
+        .sheet(isPresented: $isAddingCategory) {
+            CategoryAddView(
+                viewModel: CategoryAddViewModel(
+                    bookID: bookID,
+                    sortIndex: viewModel.nextCategorySortIndex,
+                    categoryClient: categoryClient
+                )
+            ) {
+                addedCategoryID = $0
+            }
+        }
         .task(id: viewModel.attempt) { await viewModel.observe() }
     }
 
@@ -62,6 +101,16 @@ struct WishListView: View {
         .padding(.top, 14)
         .padding(.bottom, 8)
         .pagePaper()
+    }
+
+    private var addMenu: some View {
+        Menu {
+            Button("Wishを追加", systemImage: "star") { isAddingWish = true }
+            Button("カテゴリを追加", systemImage: "tag") { isAddingCategory = true }
+        } label: {
+            Label("追加", systemImage: "plus")
+        }
+        .disabled(viewModel.phase != .loaded)
     }
 
     // MARK: - 見出しと進捗
@@ -103,14 +152,27 @@ struct WishListView: View {
     }
 
     private var chips: some View {
-        ScrollView(.horizontal) {
-            chipRow
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minX } action: { chipsOffset = $0 }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                chipRow
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minX } action: { chipsOffset = $0 }
+            }
+            .scrollIndicators(.hidden)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("カテゴリで絞り込む")
+            .onChange(of: categoryToReveal) { _, id in
+                guard let id else { return }
+                withAnimation(reduceMotion ? nil : .easeOut) {
+                    proxy.scrollTo(id, anchor: .center)
+                }
+            }
         }
-        .scrollIndicators(.hidden)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("カテゴリで絞り込む")
+    }
+
+    /// 追加したカテゴリがチップに並ぶまでは`nil`。
+    private var categoryToReveal: UUID? {
+        viewModel.categories.contains { $0.id == addedCategoryID } ? addedCategoryID : nil
     }
 
     /// `ScrollView`は画像にできないため、今の位置で止めたチップを描く。

@@ -62,6 +62,13 @@ nonisolated extension CategoryRecord {
         )
     }
 
+    /// 作成後に変わらない`id`、`bookID`、`preset`以外を書き換える。
+    func update(from category: Category) {
+        name = category.name
+        emoji = category.emoji
+        sortIndex = category.sortIndex
+    }
+
     /// 保存された値が読めないときは、別の値で補わずにエラーにする。
     func makeCategory() throws(DomainError) -> Category {
         let knownPreset = preset.flatMap(CategoryPreset.init(rawValue:))

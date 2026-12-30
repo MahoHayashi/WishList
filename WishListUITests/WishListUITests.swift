@@ -60,6 +60,29 @@ final class WishListUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["まだWishがありません"].waitForExistence(timeout: 5))
         app.buttons["Travel"].tap()
         XCTAssertTrue(app.staticTexts["このカテゴリのWishはありません"].waitForExistence(timeout: 5))
+
+        // 「＋」のメニューからカテゴリとWishを追加できること。
+        app.buttons["追加"].tap()
+        app.buttons["カテゴリを追加"].tap()
+        let nameField = app.textFields["カテゴリの名前、必須"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.tap()
+        nameField.typeText("Live")
+        app.buttons["保存"].tap()
+        XCTAssertTrue(nameField.waitForNonExistence(timeout: 5))
+
+        app.buttons["追加"].tap()
+        app.buttons["Wishを追加"].tap()
+        let wishField = app.textFields["叶えたいこと、必須"]
+        XCTAssertTrue(wishField.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["保存"].isEnabled)
+        wishField.tap()
+        wishField.typeText("See the sea\n")
+        app.buttons["Live"].firstMatch.tap()
+        app.buttons["予定日"].tap()
+        app.buttons["保存"].tap()
+        XCTAssertTrue(wishField.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["See the sea"].firstMatch.waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["My WishList"].waitForExistence(timeout: 5))
     }
