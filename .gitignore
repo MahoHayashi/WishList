@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# Xcode
+xcuserdata/
+DerivedData/
+build/
+*.xcresult
+
+# Swift Package Manager
+.build/
+
+# 秘密情報
+GoogleService-Info.plist
+.env
+.env.*
+*.p8
+*.p12
+*.mobileprovision
+
+# Claude Codeの個人設定
+.claude/settings.local.json
