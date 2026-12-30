@@ -3,7 +3,7 @@ import SwiftData
 import Testing
 @testable import WishList
 
-struct LocalBookRepositoryTests {
+struct LocalRepositoryBookTests {
     private func makeBook(
         title: String = "2027年に叶えたいこと",
         period: BookPeriod? = nil,

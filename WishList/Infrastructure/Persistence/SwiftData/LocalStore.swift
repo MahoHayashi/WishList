@@ -13,7 +13,7 @@ nonisolated enum LocalStore {
     }
 
     static func makeContainer(at location: Location) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: WishListSchemaV1.self)
+        let schema = Schema(versionedSchema: WishListSchemaV2.self)
         // 個人の本は端末の中だけに置くと決めているので、iCloud同期は明示的に切る。
         let configuration = switch location {
         case .standard:
