@@ -73,8 +73,11 @@ iPhoneアプリ「WishList」のUIをSwiftUIで実装するための仕様。値
 | Hobby | `#E6DEEE` | `#584870` |
 | Health | `#DDE6D8` | `#465A3E` |
 | Study | `#F3E7C4` | `#65521E` |
+| Relationship | `#F3DDE4` | `#7E4A5C` |
+| Shopping | `#DCEBE8` | `#3F625D` |
+| Other、独自カテゴリ | `#EAE5DF` | `#5F564E` |
 
-Relationship、Shopping、Other、独自カテゴリの色は未定。
+Relationship、Shopping、Otherはデザインにないため、実装時に決めた色。
 
 ### カレンダーの種類
 
@@ -211,6 +214,9 @@ SwiftUIの `shadow(radius:)` はCSSのぼかしの約半分にすると近い見
 ### WishList詳細
 
 - 見出しと達成数・進捗、カテゴリのチップ、Wishの一覧、ページ送り。左右スワイプでもページをめくれる。
+- 1ページの件数は、画面の高さと文字サイズに合わせて変わる。
+- Wishが0件のときは「まだWishがありません」、絞り込んで0件のときは「このカテゴリのWishはありません」を出す。
+- 付箋タブは、Bingoができるまで表示しない。その間、本は画面の幅いっぱいに広げる。
 - 「＋」：Wishを追加 / カテゴリを追加。
 - 「三」：作成順 / 未達成優先 / カテゴリ順 / 手動並び替え。
 
@@ -278,7 +284,7 @@ SwiftUIの `shadow(radius:)` はCSSのぼかしの約半分にすると近い見
 - カテゴリを追加、Wishの編集・削除
 - 思い出の登録、思い出のページ、Memories、Summary
 - 表紙の写真を選ぶ流れ
-- 検索結果、Wishが0件のときの表示（本が0冊のときは`spec.md` 3章で決定）
+- 検索結果
 - プロフィールの編集、Archived Books、ゴミ箱、通知設定、アカウント設定
 - サインイン、招待を受けた人の画面、ウィジェット
 
