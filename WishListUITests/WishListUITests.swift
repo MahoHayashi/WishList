@@ -22,13 +22,14 @@ final class WishListUITests: XCTestCase {
         // Put teardown code here. This method is called after the invocation of each test method in the class.
     }
 
-    /// 端末のデータベースを開けて、起動エラーの画面が出ないこと。
+    /// 端末のデータベースを開けて、Homeがエラーなしで表示されること。
     @MainActor
-    func testLaunchWithoutError() throws {
+    func testLaunchShowsHome() throws {
         let app = XCUIApplication()
         app.launch()
 
-        XCTAssertFalse(app.buttons["もう一度試す"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["My WishList"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["もう一度試す"].waitForExistence(timeout: 2))
     }
 
     @MainActor
