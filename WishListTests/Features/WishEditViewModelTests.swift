@@ -69,6 +69,23 @@ struct WishEditViewModelTests {
         #expect(withoutDate.date.string == "2026-12-31")
     }
 
+    @Test func 達成日を変えて保存する() async throws {
+        let wish = try makeWish()
+        let saved = AsyncStream.makeStream(of: Wish.self)
+        var client = WishClient.preview([])
+        client.save = { saved.continuation.yield($0) }
+        let viewModel = makeViewModel(wish, client: client)
+        #expect(viewModel.completedDate == wish.completedDate)
+
+        let date = try #require(LocalDate(string: "2026-12-06"))
+        viewModel.completedDate = date
+        #expect(await viewModel.save())
+        saved.continuation.finish()
+        var dates: [LocalDate?] = []
+        for await value in saved.stream { dates.append(value.completedDate) }
+        #expect(dates == [date])
+    }
+
     @Test func 叶えたいことが空だと保存できない() async throws {
         var client = WishClient.preview([])
         client.save = { _ in Issue.record("保存してはいけない") }

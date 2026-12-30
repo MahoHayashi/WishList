@@ -5,6 +5,8 @@ struct LocalDateField: View {
     /// VoiceOverで読み上げる、何の日付かの名前
     let label: String
     @Binding var value: LocalDate
+    /// 選べる最後の日。`nil`は制限なし。
+    var latest: LocalDate?
 
     @State private var isPicking = false
 
@@ -33,7 +35,7 @@ struct LocalDateField: View {
         .accessibilityValue(value.spokenText)
         .accessibilityAddTraits(.isButton)
         .sheet(isPresented: $isPicking) {
-            LocalDatePickerSheet(title: label, value: $value)
+            LocalDatePickerSheet(title: label, value: $value, latest: latest)
         }
     }
 }
@@ -41,6 +43,7 @@ struct LocalDateField: View {
 private struct LocalDatePickerSheet: View {
     let title: String
     @Binding var value: LocalDate
+    let latest: LocalDate?
 
     @Environment(\.dismiss) private var dismiss
     private let timeZone = TimeZone.current
@@ -56,7 +59,7 @@ private struct LocalDatePickerSheet: View {
                 Button("決定") { dismiss() }
                     .buttonStyle(.primaryNavigation)
             }
-            DatePicker(title, selection: date, displayedComponents: .date)
+            DatePicker(title, selection: date, in: ...latestDate, displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .labelsHidden()
                 .tint(AppColor.accentText)
@@ -69,6 +72,10 @@ private struct LocalDatePickerSheet: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(AppColor.surface)
         .presentationDetents([.height(480), .large])
+    }
+
+    private var latestDate: Date {
+        latest?.noon(in: timeZone) ?? .distantFuture
     }
 
     private var date: Binding<Date> {
