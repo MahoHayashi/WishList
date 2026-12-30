@@ -226,8 +226,9 @@ IDはクライアント生成UUIDを基本とし、FirestoreのユーザーIDは
 - Categoryの`preset`は最初から用意するカテゴリの種類。独自カテゴリでは空にする。
 - Wishのカテゴリは同じ本に属するもののみ。カテゴリ削除時はOtherへ移動する。
 - 共有本のメンバーはオーナーを含め最大10人。
-- 個人本のSwiftDataモデルには必要に応じ@Relationshipを使用。WishBook削除時のcascadeと、Bingo参照のnull化は明示的にテストする。画像ファイルはDBのcascadeでは消えないため別途削除する。
-- SwiftDataのVersionedSchema / SchemaMigrationPlanを初期段階から用意する。
+- 個人本のSwiftDataモデルは@Relationshipを使わず、bookIDなどのidで結び付ける。WishBookを完全に削除するときの関連データの削除と、Bingo参照のnull化は、保存処理で行い、明示的にテストする。画像ファイルはDBのcascadeでは消えないため別途削除する。
+- SwiftDataのVersionedSchema / SchemaMigrationPlanを初期段階から用意する。保存する形を変えるときは新しい版を足し、前の版からの移行をテストする。
+- 本を作ると、最初から用意する8つのカテゴリを同時に保存する。
 
 ### 日付の扱い
 
@@ -237,14 +238,14 @@ IDはクライアント生成UUIDを基本とし、FirestoreのユーザーIDは
 
 ```swift
 struct WishClient: Sendable {
+    var observeAll: @Sendable () -> AsyncThrowingStream<[Wish], Error>
     var observe: @Sendable (UUID) -> AsyncThrowingStream<[Wish], Error>
     var save: @Sendable (Wish) async throws -> Void
-    var setCompletion: @Sendable (UUID, UUID, Bool) async throws -> Void
-    var delete: @Sendable (UUID, UUID) async throws -> Void
+    var delete: @Sendable (UUID) async throws -> Void
 }
 ```
 
-概念例。実際の達成処理では達成日・達成者も一つのコマンドに含める。Bookの保存先を識別するLocatorを用い、個人本はLocalRepository、共有本はRemoteRepositoryにルーティングする。ViewModelのinitializerにClientを明示的に注入する。テストではin-memory clientを注入する。Clock、UUID生成、現在日付、通知、写真選択も依存として置換可能にする。
+個人本では、達成と取り消しも`completedDate`を変えた`save`で行う。共有本では、達成日・達成者を一つのコマンドにまとめる処理を足す。Homeの進捗は`observeAll`のWishから計算する。個人の本、Wish、カテゴリは1つの`LocalRepository`が保存する。Bookの保存先を識別するLocatorを用い、個人本はLocalRepository、共有本はRemoteRepositoryにルーティングする。ViewModelのinitializerにClientを明示的に注入する。テストではin-memory clientを注入する。Clock、UUID生成、現在日付、通知、写真選択も依存として置換可能にする。
 
 ## 8. Firestore設計（共有フェーズ）
 

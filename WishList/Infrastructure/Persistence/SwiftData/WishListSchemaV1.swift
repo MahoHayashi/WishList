@@ -52,16 +52,3 @@ nonisolated enum WishListSchemaV1: VersionedSchema {
         }
     }
 }
-
-/// 最新の版の型。ほかのコードは版の番号を意識せず、この名前を使う。
-typealias WishBookRecord = WishListSchemaV1.WishBookRecord
-
-nonisolated enum WishListMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] {
-        [WishListSchemaV1.self]
-    }
-
-    static var stages: [MigrationStage] {
-        []
-    }
-}

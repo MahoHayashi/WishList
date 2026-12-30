@@ -1,0 +1,183 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import WishList
+
+struct LocalRepositoryWishTests {
+    private struct Clients {
+        let books: BookClient
+        let wishes: WishClient
+        let categories: CategoryClient
+    }
+
+    private func makeClients(at location: LocalStore.Location = .inMemory) async throws -> Clients {
+        let repository = await LocalRepository.make(container: try LocalStore.makeContainer(at: location))
+        return Clients(books: .local(repository), wishes: .local(repository), categories: .local(repository))
+    }
+
+    /// 今保存されている内容。
+    private func current<Value: Sendable>(_ stream: AsyncThrowingStream<Value, any Error>) async throws -> Value {
+        var iterator = stream.makeAsyncIterator()
+        return try #require(try await iterator.next())
+    }
+
+    private func makeBook() throws -> WishBook {
+        try WishBook(
+            id: UUID(),
+            title: "2027年に叶えたいこと",
+            type: .personal,
+            themeColor: .sage,
+            decoration: .plain,
+            period: nil,
+            createdAt: Date(timeIntervalSince1970: 0),
+            updatedAt: Date(timeIntervalSince1970: 0)
+        )
+    }
+
+    private func makeWish(in book: WishBook, _ title: String = "紅葉を見に行く", sortIndex: Int = 0) throws -> Wish {
+        try Wish(
+            id: UUID(),
+            bookID: book.id,
+            title: title,
+            sortIndex: sortIndex,
+            createdAt: Date(timeIntervalSince1970: 0),
+            updatedAt: Date(timeIntervalSince1970: 0)
+        )
+    }
+
+    private func withStoreFile(_ body: (URL) async throws -> Void) async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await body(folder.appending(path: "test.store"))
+    }
+
+    @Test func データベースを開き直してもWishとカテゴリが残る() async throws {
+        try await withStoreFile { url in
+            let clients = try await makeClients(at: .file(url))
+            let book = try makeBook()
+            try await clients.books.save(book)
+            let categories = try await current(clients.categories.observe(book.id))
+            var wish = try makeWish(in: book)
+            wish.categoryID = categories.first?.id
+            wish.plannedDate = LocalDate(year: 2027, month: 11, day: 3)
+            wish.dueDate = LocalDate(year: 2027, month: 11, day: 30)
+            wish.completedDate = LocalDate(year: 2027, month: 11, day: 4)
+            try await clients.wishes.save(wish)
+
+            let reopened = try await makeClients(at: .file(url))
+            #expect(try await current(reopened.wishes.observe(book.id)) == [wish])
+            #expect(try await current(reopened.categories.observe(book.id)) == categories)
+        }
+    }
+
+    @Test func 本を作ると8つのカテゴリが入り保存し直しても増えない() async throws {
+        let clients = try await makeClients()
+        let book = try makeBook()
+        try await clients.books.save(book)
+        try await clients.books.save(book)
+
+        let categories = try await current(clients.categories.observe(book.id))
+        #expect(categories.map(\.preset) == CategoryPreset.allCases)
+        #expect(categories.map(\.name) == ["Travel", "Food", "Hobby", "Study", "Health", "Relationship", "Shopping", "Other"])
+    }
+
+    @Test func 第1版のデータを移すと本が残りカテゴリが入る() async throws {
+        try await withStoreFile { url in
+            let book = try makeBook()
+            do {
+                let schema = Schema(versionedSchema: WishListSchemaV1.self)
+                let container = try ModelContainer(
+                    for: schema,
+                    configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+                )
+                let context = ModelContext(container)
+                context.insert(WishBookRecord(book))
+                try context.save()
+            }
+
+            let clients = try await makeClients(at: .file(url))
+            #expect(try await current(clients.books.observe()) == [book])
+            #expect(try await current(clients.categories.observe(book.id)).map(\.preset) == CategoryPreset.allCases)
+            #expect(try await current(clients.wishes.observeAll()) == [])
+
+            // 開き直しても、もう一度は移さない。
+            let reopened = try await makeClients(at: .file(url))
+            #expect(try await current(reopened.categories.observe(book.id)).count == CategoryPreset.allCases.count)
+        }
+    }
+
+    @Test func 本ごとに分けて並び順に流す() async throws {
+        let clients = try await makeClients()
+        let book = try makeBook()
+        let otherBook = try makeBook()
+        try await clients.books.save(book)
+        try await clients.books.save(otherBook)
+        let second = try makeWish(in: book, "2番目", sortIndex: 1)
+        let first = try makeWish(in: book, "1番目", sortIndex: 0)
+        let other = try makeWish(in: otherBook, "別の本", sortIndex: 2)
+        for wish in [second, other, first] { try await clients.wishes.save(wish) }
+
+        #expect(try await current(clients.wishes.observe(book.id)) == [first, second])
+        #expect(try await current(clients.wishes.observeAll()) == [first, second, other])
+    }
+
+    @Test func 追加と更新と削除が見ている画面に届く() async throws {
+        let clients = try await makeClients()
+        let book = try makeBook()
+        try await clients.books.save(book)
+        var updates = clients.wishes.observe(book.id).makeAsyncIterator()
+        #expect(try await updates.next() == [])
+
+        var wish = try makeWish(in: book)
+        try await clients.wishes.save(wish)
+        #expect(try await updates.next() == [wish])
+
+        try wish.rename(to: "桜を見に行く")
+        wish.completedDate = LocalDate(year: 2027, month: 4, day: 1)
+        try await clients.wishes.save(wish)
+        #expect(try await updates.next() == [wish])
+
+        wish.completedDate = nil
+        try await clients.wishes.save(wish)
+        #expect(try await updates.next() == [wish])
+
+        try await clients.wishes.delete(wish.id)
+        #expect(try await updates.next() == [])
+        // すでにないWishを消してもエラーにならない。
+        try await clients.wishes.delete(wish.id)
+    }
+
+    @Test func 本がないときや別の本のカテゴリでは保存できない() async throws {
+        let clients = try await makeClients()
+        let book = try makeBook()
+        let otherBook = try makeBook()
+        try await clients.books.save(otherBook)
+        await #expect(throws: DomainError.notFound) {
+            try await clients.wishes.save(try makeWish(in: book))
+        }
+
+        try await clients.books.save(book)
+        var wish = try makeWish(in: book)
+        wish.categoryID = try await current(clients.categories.observe(otherBook.id)).first?.id
+        let wishWithOtherCategory = wish
+        await #expect(throws: DomainError.notFound) {
+            try await clients.wishes.save(wishWithOtherCategory)
+        }
+        #expect(try await current(clients.wishes.observeAll()) == [])
+    }
+
+    @Test func 読めない日付はエラーとして伝わる() async throws {
+        let container = try LocalStore.makeContainer(at: .inMemory)
+        let context = ModelContext(container)
+        let record = WishRecord(try makeWish(in: try makeBook()))
+        record.plannedDate = "2027-02-30"
+        context.insert(record)
+        try context.save()
+
+        let wishes = WishClient.local(await .make(container: container))
+        await #expect(throws: DomainError.storage) {
+            try await current(wishes.observeAll())
+        }
+    }
+}

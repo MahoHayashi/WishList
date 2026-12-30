@@ -4,13 +4,15 @@ import OSLog
 /// 画面に渡すClientの一式。アプリの起動時に1回だけ組み立てる。
 nonisolated struct AppDependencies: Sendable {
     let bookClient: BookClient
+    let wishClient: WishClient
 
     /// 本番用。データベースを開くのに時間がかかることがあるため、メインの外で行う。
     @concurrent
     static func live() async throws -> AppDependencies {
         do {
             let container = try LocalStore.makeContainer(at: storeLocation)
-            return AppDependencies(bookClient: .local(await .make(container: container)))
+            let repository = await LocalRepository.make(container: container)
+            return AppDependencies(bookClient: .local(repository), wishClient: .local(repository))
         } catch {
             Logger(subsystem: "app.hayashi.mapoko.WishList", category: "AppDependencies")
                 .error("データベースを開けない: \(error)")

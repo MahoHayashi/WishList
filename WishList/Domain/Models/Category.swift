@@ -26,6 +26,21 @@ nonisolated struct Category: Identifiable, Equatable, Sendable {
         self.sortIndex = sortIndex
     }
 
+    /// 新しい本に最初から入れる8つのカテゴリ。
+    static func presets(for bookID: UUID) throws(DomainError) -> [Category] {
+        var categories: [Category] = []
+        for (index, preset) in CategoryPreset.allCases.enumerated() {
+            categories.append(try Category(
+                id: UUID(),
+                bookID: bookID,
+                name: preset.name,
+                preset: preset,
+                sortIndex: index
+            ))
+        }
+        return categories
+    }
+
     mutating func rename(to newName: String) throws(DomainError) {
         name = try newName.trimmedOrThrow(.emptyCategoryName)
     }
