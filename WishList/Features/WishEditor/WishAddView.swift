@@ -42,24 +42,14 @@ struct WishAddView: View {
                 isRequired: true,
                 text: $viewModel.title
             )
-            VStack(alignment: .leading, spacing: 0) {
-                itemTitle("ジャンル")
-                FlowLayout {
-                    ForEach(categories) { category in
-                        CategoryChip(
-                            title: category.displayName,
-                            isSelected: category.id == viewModel.categoryID,
-                            selectedColor: theme.cover
-                        ) {
-                            viewModel.toggleCategory(category.id)
-                        }
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("ジャンル")
-            }
+            WishCategoryPicker(
+                categories: categories,
+                selectedID: viewModel.categoryID,
+                selectedColor: theme.cover,
+                toggle: viewModel.toggleCategory
+            )
             VStack(alignment: .leading, spacing: AppSpacing.formInner) {
-                itemTitle("日付の指定")
+                FormItemTitle("日付の指定")
                 SegmentedControl(
                     label: "日付の指定",
                     options: [(.none, "指定なし"), (.planned, "予定日"), (.due, "期限")],
@@ -70,13 +60,6 @@ struct WishAddView: View {
                 }
             }
         }
-    }
-
-    private func itemTitle(_ text: String) -> some View {
-        Text(text)
-            .font(AppFont.itemTitle.font)
-            .foregroundStyle(AppColor.text)
-            .accessibilityAddTraits(.isHeader)
     }
 
     private func save() {
