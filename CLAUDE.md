@@ -79,7 +79,7 @@ xcodebuild -project WishList.xcodeproj -scheme WishList -destination 'platform=i
 
 ## 進め方
 
-- `ARCHITECTURE.md` 18章の順に進める。今は**Phase 0（基盤）**。Phaseが終わったら、この行を更新する。
+- `ARCHITECTURE.md` 18章の順に進める。今は**Phase 1（個人本）**。Phaseが終わったら、この行を更新する。
 - 頼まれた範囲だけを作る。先のPhaseの機能を先回りして作らない。
 - 複数のファイルにまたがる作業は、先に短い計画を出して確認を取る。
 - 設計や仕様を変えたほうがよいときは、変える前に提案する。決まったら`docs/`も一緒に更新する。
