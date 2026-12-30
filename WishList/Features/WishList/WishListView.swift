@@ -8,7 +8,8 @@ struct WishListView: View {
     /// 文字サイズの設定に合わせて、行も高くする。
     @ScaledMetric(relativeTo: .subheadline) private var scaledRowHeight = AppSize.wishRowHeight
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// チップを横にスクロールした位置。めくっている間の画像でも、同じ位置に描く。
+    @State private var chipsOffset: CGFloat = 0
 
     /// 文字がとても大きいときは、タグと日付を縦に並べる分だけさらに高くする。
     private var rowHeight: CGFloat {
@@ -34,21 +35,33 @@ struct WishListView: View {
                 ErrorRetryView(message: message, retry: viewModel.retry)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .loaded:
-                VStack(spacing: 0) {
-                    header
-                        .padding(.leading, AppSpacing.pageLeading)
-                        .padding(.trailing, AppSpacing.pageTrailing)
-                    chips
-                    pages
-                    footer
-                        .padding(.leading, AppSpacing.pageLeading)
-                        .padding(.trailing, AppSpacing.pageTrailing)
+                PageTurnView(
+                    currentPage: viewModel.currentPage,
+                    pageCount: viewModel.pages.count,
+                    goToPage: viewModel.goToPage
+                ) { context in
+                    sheet(context)
                 }
-                .padding(.top, 14)
-                .padding(.bottom, 8)
             }
         }
         .task(id: viewModel.attempt) { await viewModel.observe() }
+    }
+
+    /// 紙1枚。見出しからページ番号まで、まとめてめくれる。
+    private func sheet(_ context: PageTurnContext) -> some View {
+        VStack(spacing: 0) {
+            header
+                .padding(.leading, AppSpacing.pageLeading)
+                .padding(.trailing, AppSpacing.pageTrailing)
+            if context.isImage { chipsImage } else { chips }
+            wishes(onPage: context.index)
+            footer(context)
+                .padding(.leading, AppSpacing.pageLeading)
+                .padding(.trailing, AppSpacing.pageTrailing)
+        }
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+        .pagePaper()
     }
 
     // MARK: - 見出しと進捗
@@ -91,22 +104,8 @@ struct WishListView: View {
 
     private var chips: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                CategoryChip(title: "すべて", isSelected: viewModel.selectedCategoryID == nil, selectedColor: theme.cover) {
-                    viewModel.select(categoryID: nil)
-                }
-                ForEach(viewModel.categories) { category in
-                    CategoryChip(
-                        title: category.displayName,
-                        isSelected: viewModel.selectedCategoryID == category.id,
-                        selectedColor: theme.cover
-                    ) {
-                        viewModel.select(categoryID: category.id)
-                    }
-                }
-            }
-            .padding(.leading, AppSpacing.pageLeading)
-            .padding(.trailing, AppSpacing.pageTrailing)
+            chipRow
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minX } action: { chipsOffset = $0 }
         }
         .scrollIndicators(.hidden)
         .fixedSize(horizontal: false, vertical: true)
@@ -114,46 +113,48 @@ struct WishListView: View {
         .accessibilityLabel("カテゴリで絞り込む")
     }
 
-    // MARK: - Wishのページ
+    /// `ScrollView`は画像にできないため、今の位置で止めたチップを描く。
+    private var chipsImage: some View {
+        chipRow
+            .fixedSize()
+            .offset(x: chipsOffset)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .clipped()
+    }
 
-    private var pages: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: 0) {
-                ForEach(Array(viewModel.pages.enumerated()), id: \.offset) { _, wishes in
-                    page(wishes)
-                        .containerRelativeFrame(.horizontal)
-                        .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] content, phase in
-                            // 出ていくページを、左の綴じ目へ倒して、紙をめくるように見せる。
-                            content
-                                .rotation3DEffect(
-                                    .degrees(reduceMotion ? 0 : min(phase.value, 0) * 70),
-                                    axis: (x: 0, y: 1, z: 0),
-                                    anchor: .trailing,
-                                    perspective: 0.5
-                                )
-                                .opacity(phase.isIdentity ? 1 : 0.4)
-                        }
+    private var chipRow: some View {
+        HStack(spacing: 6) {
+            CategoryChip(title: "すべて", isSelected: viewModel.selectedCategoryID == nil, selectedColor: theme.cover) {
+                viewModel.select(categoryID: nil)
+            }
+            ForEach(viewModel.categories) { category in
+                CategoryChip(
+                    title: category.displayName,
+                    isSelected: viewModel.selectedCategoryID == category.id,
+                    selectedColor: theme.cover
+                ) {
+                    viewModel.select(categoryID: category.id)
                 }
             }
-            .scrollTargetLayout()
         }
-        .scrollIndicators(.hidden)
-        .scrollTargetBehavior(.paging)
-        .scrollPosition(id: Binding(
-            get: { viewModel.currentPage },
-            set: { if let page = $0 { viewModel.goToPage(page) } }
-        ))
-        // 絞り込みを変えたら、前の位置を引き継がずに最初のページから出す。
-        .id(viewModel.selectedCategoryID)
-        .onGeometryChange(for: Int.self) { [rowHeight, spacing = AppSpacing.wishRow] geometry in
-            Int((geometry.size.height + spacing) / (rowHeight + spacing))
-        } action: {
-            viewModel.setPageSize($0)
-        }
+        .padding(.leading, AppSpacing.pageLeading)
+        .padding(.trailing, AppSpacing.pageTrailing)
+    }
+
+    // MARK: - Wishのページ
+
+    private func wishes(onPage index: Int) -> some View {
+        rows(viewModel.pages.indices.contains(index) ? viewModel.pages[index] : [])
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: Int.self) { [rowHeight, spacing = AppSpacing.wishRow] geometry in
+                Int((geometry.size.height + spacing) / (rowHeight + spacing))
+            } action: {
+                viewModel.setPageSize($0)
+            }
     }
 
     @ViewBuilder
-    private func page(_ wishes: [Wish]) -> some View {
+    private func rows(_ wishes: [Wish]) -> some View {
         if wishes.isEmpty {
             Text(viewModel.selectedCategoryID == nil ? "まだWishがありません" : "このカテゴリのWishはありません")
                 .font(AppFont.input.font)
@@ -174,41 +175,40 @@ struct WishListView: View {
         }
     }
 
-    private var footer: some View {
+    private func footer(_ context: PageTurnContext) -> some View {
         // 文字が大きくて入らないときは、矢印だけにする。
         ViewThatFits(in: .horizontal) {
-            footer(showsLabels: true)
-            footer(showsLabels: false)
+            footer(context, showsLabels: true)
+            footer(context, showsLabels: false)
         }
     }
 
-    private func footer(showsLabels: Bool) -> some View {
-        HStack(spacing: 0) {
-            pageButton("前のページ", systemImage: "chevron.left", offset: -1, showsLabel: showsLabels)
+    private func footer(_ context: PageTurnContext, showsLabels: Bool) -> some View {
+        let page = context.index
+        return HStack(spacing: 0) {
+            pageButton("前のページ", systemImage: "chevron.left", isForward: false, context: context, showsLabel: showsLabels)
             Spacer(minLength: 0)
-            Text("Page \(viewModel.currentPage + 1) / \(viewModel.pages.count)")
+            Text("Page \(page + 1) / \(viewModel.pages.count)")
                 .font(AppFont.pageNumber.font)
                 .foregroundStyle(AppColor.text)
                 .lineLimit(1)
                 .fixedSize()
-                .accessibilityLabel("\(viewModel.pages.count)ページ中\(viewModel.currentPage + 1)ページ目")
+                .accessibilityLabel("\(viewModel.pages.count)ページ中\(page + 1)ページ目")
             Spacer(minLength: 0)
-            pageButton("次のページ", systemImage: "chevron.right", offset: 1, showsLabel: showsLabels)
+            pageButton("次のページ", systemImage: "chevron.right", isForward: true, context: context, showsLabel: showsLabels)
         }
     }
 
-    private func pageButton(_ title: String, systemImage: String, offset: Int, showsLabel: Bool) -> some View {
-        let destination = viewModel.currentPage + offset
+    private func pageButton(_ title: String, systemImage: String, isForward: Bool, context: PageTurnContext, showsLabel: Bool) -> some View {
+        let destination = context.index + (isForward ? 1 : -1)
         let isEnabled = viewModel.pages.indices.contains(destination)
         return Button {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) {
-                viewModel.goToPage(destination)
-            }
+            context.turnPage(destination)
         } label: {
             HStack(spacing: 4) {
-                if offset < 0 { Image(systemName: systemImage) }
+                if !isForward { Image(systemName: systemImage) }
                 if showsLabel { Text(title).fixedSize() }
-                if offset > 0 { Image(systemName: systemImage) }
+                if isForward { Image(systemName: systemImage) }
             }
             .font(AppFont.chip.font)
             .foregroundStyle(isEnabled ? AppColor.textStrong : AppColor.textSub.opacity(0.5))
