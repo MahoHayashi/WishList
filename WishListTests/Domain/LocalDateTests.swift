@@ -56,6 +56,26 @@ struct LocalDateTests {
 }
 
 struct YearMonthTests {
+    @Test(arguments: [
+        ("2026-12", 11, "2027-11"),
+        ("2026-12", 1, "2027-01"),
+        ("2027-01", -1, "2026-12"),
+        ("2026-04", 0, "2026-04"),
+        ("9999-12", 1, "9999-12"), // 扱える範囲の端
+        ("0001-01", -1, "0001-01"),
+    ])
+    func 月を足せる(start: String, months: Int, expected: String) throws {
+        let yearMonth = try #require(YearMonth(string: start))
+        #expect(yearMonth.adding(months: months).string == expected)
+    }
+
+    @Test func 時刻からはタイムゾーンに合わせた年月になる() throws {
+        // 協定世界時の2026年12月31日15時は、日本では2027年1月1日0時。
+        let date = Date(timeIntervalSince1970: 1_798_729_200)
+        #expect(YearMonth(date, in: .gmt).string == "2026-12")
+        #expect(YearMonth(date, in: try #require(TimeZone(identifier: "Asia/Tokyo"))).string == "2027-01")
+    }
+
     @Test func 文字列にして元に戻せる() throws {
         let month = try #require(YearMonth(year: 2026, month: 4))
         #expect(month.string == "2026-04")
