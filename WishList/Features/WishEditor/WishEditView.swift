@@ -48,18 +48,25 @@ struct WishEditView: View {
     }
 
     private var deleteButton: some View {
-        Button("Wishを削除", systemImage: "trash") { isConfirmingDelete = true }
-            .font(AppFont.button.font)
-            .foregroundStyle(AppColor.accentText)
-            .frame(maxWidth: .infinity, minHeight: AppSize.minimumTapTarget)
-            .contentShape(.rect)
-            .buttonStyle(.plain)
-            .alert("このWishを削除しますか？", isPresented: $isConfirmingDelete) {
-                Button("削除", role: .destructive) { run(viewModel.delete) }
-                Button("キャンセル", role: .cancel) {}
-            } message: {
-                Text("削除すると元に戻せません。")
-            }
+        Button {
+            isConfirmingDelete = true
+        } label: {
+            Label("Wishを削除", systemImage: "trash")
+                .font(AppFont.button.font)
+                .foregroundStyle(AppColor.accentText)
+                .frame(maxWidth: .infinity, minHeight: AppSize.inputHeight)
+                .overlay {
+                    RoundedRectangle(cornerRadius: AppRadius.input).strokeBorder(AppColor.accentText)
+                }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .alert("このWishを削除しますか？", isPresented: $isConfirmingDelete) {
+            Button("削除", role: .destructive) { run(viewModel.delete) }
+            Button("キャンセル", role: .cancel) {}
+        } message: {
+            Text("削除すると元に戻せません。")
+        }
     }
 
     /// うまくいったら閉じる。
