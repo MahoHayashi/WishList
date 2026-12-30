@@ -30,6 +30,10 @@ enum AppColor {
     static let line = Color(.Palette.line)
     /// 入力欄と未選択チップの枠
     static let lineStrong = Color(.Palette.lineStrong)
+    /// 未達成のWishの丸
+    static let checkRing = Color(.Palette.checkRing)
+    /// 本のページの方眼
+    static let pageGrid = Color(.Palette.pageGrid).opacity(0.09)
     /// 影。濃さは`AppShadow`で決める
     static let shadow = Color(.Palette.shadow)
 }
@@ -54,8 +58,8 @@ struct TagColors {
 }
 
 extension CategoryPreset {
-    /// タグの色。`nil`はまだ色が決まっていないカテゴリ。
-    var tagColors: TagColors? {
+    /// タグの色。
+    var tagColors: TagColors {
         switch self {
         case .travel:
             TagColors(background: Color(.Palette.TagBackground.travel), text: Color(.Palette.TagText.travel))
@@ -67,8 +71,12 @@ extension CategoryPreset {
             TagColors(background: Color(.Palette.TagBackground.health), text: Color(.Palette.TagText.health))
         case .study:
             TagColors(background: Color(.Palette.TagBackground.study), text: Color(.Palette.TagText.study))
-        case .relationship, .shopping, .other:
-            nil
+        case .relationship:
+            TagColors(background: Color(.Palette.TagBackground.relationship), text: Color(.Palette.TagText.relationship))
+        case .shopping:
+            TagColors(background: Color(.Palette.TagBackground.shopping), text: Color(.Palette.TagText.shopping))
+        case .other:
+            TagColors(background: Color(.Palette.TagBackground.other), text: Color(.Palette.TagText.other))
         }
     }
 }
