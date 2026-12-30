@@ -4,6 +4,8 @@ import SwiftUI
 struct CategoryChip: View {
     let title: String
     let isSelected: Bool
+    /// 選択中の色。本の中では、その本の表紙の色にする。
+    var selectedColor = AppColor.accent
     let action: () -> Void
 
     var body: some View {
@@ -14,8 +16,8 @@ struct CategoryChip: View {
                 .lineLimit(1)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)
-                .background(isSelected ? AppColor.accent : AppColor.surface, in: .capsule)
-                .overlay { Capsule().strokeBorder(isSelected ? AppColor.accent : AppColor.lineStrong) }
+                .background(isSelected ? selectedColor : AppColor.surface, in: .capsule)
+                .overlay { Capsule().strokeBorder(isSelected ? selectedColor : AppColor.lineStrong) }
                 .frame(minHeight: AppSize.minimumTapTarget)
                 .contentShape(.rect)
         }
@@ -55,6 +57,11 @@ extension Category {
         HStack {
             CategoryChip(title: "すべて", isSelected: true) {}
             CategoryChip(title: "Travel", isSelected: false) {}
+        }
+        HStack {
+            ForEach(BookThemeColor.allCases, id: \.self) { theme in
+                CategoryChip(title: "選択", isSelected: true, selectedColor: theme.cover) {}
+            }
         }
         ForEach(categories) { CategoryTag(category: $0) }
     }

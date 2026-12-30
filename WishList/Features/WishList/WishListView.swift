@@ -92,13 +92,14 @@ struct WishListView: View {
     private var chips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
-                CategoryChip(title: "すべて", isSelected: viewModel.selectedCategoryID == nil) {
+                CategoryChip(title: "すべて", isSelected: viewModel.selectedCategoryID == nil, selectedColor: theme.cover) {
                     viewModel.select(categoryID: nil)
                 }
                 ForEach(viewModel.categories) { category in
                     CategoryChip(
                         title: category.displayName,
-                        isSelected: viewModel.selectedCategoryID == category.id
+                        isSelected: viewModel.selectedCategoryID == category.id,
+                        selectedColor: theme.cover
                     ) {
                         viewModel.select(categoryID: category.id)
                     }
