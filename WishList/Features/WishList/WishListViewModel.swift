@@ -20,6 +20,10 @@ final class WishListViewModel {
     private(set) var attempt = 0
     /// 達成の切り替えに失敗したときのメッセージ。画面が閉じると`nil`に戻す。
     var completionErrorMessage: String?
+    /// この画面で達成にした回数。増えたときに、軽く振動させる。
+    private(set) var completionCount = 0
+    /// 出しているお祝いの番号。本のWishを全部達成するたびに変わる。`nil`は出していない。
+    private(set) var celebration: Int?
 
     private var wishes: [Wish]?
     private var hasCategories = false
@@ -34,6 +38,7 @@ final class WishListViewModel {
     private let now: () -> Date
     /// 達成を保存している途中のWish。
     private var savingWishIDs: Set<UUID> = []
+    private var celebrationCount = 0
 
     init(
         bookID: UUID,
@@ -121,9 +126,24 @@ final class WishListViewModel {
         wish.updatedAt = date
         do {
             try await wishClient.save(wish)
+            guard wish.isCompleted else {
+                celebration = nil
+                return
+            }
+            completionCount += 1
+            // 絞り込みに関係なく、本全体で数える。保存した内容はまだ一覧に届いていないことがある。
+            if (wishes ?? []).allSatisfy({ $0.isCompleted || $0.id == wishID }) {
+                celebrationCount += 1
+                celebration = celebrationCount
+            }
         } catch {
             completionErrorMessage = error.localizedDescription
         }
+    }
+
+    /// お祝いを片付ける。その間にもう一度全部達成していたら、新しいほうは残す。
+    func finishCelebration(_ celebration: Int) {
+        if self.celebration == celebration { self.celebration = nil }
     }
 
     // MARK: - 購読

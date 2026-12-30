@@ -25,7 +25,7 @@ struct WishEditView: View {
                 close: { dismiss() },
                 submit: { run(viewModel.save) }
             ),
-            height: 610,
+            height: viewModel.completedDate == nil ? 610 : 710,
             isSaving: viewModel.isSaving,
             errorTitle: viewModel.errorTitle,
             errorMessage: $viewModel.errorMessage
@@ -42,6 +42,16 @@ struct WishEditView: View {
                 selectedColor: theme.cover,
                 toggle: viewModel.toggleCategory
             )
+            if let completedDate = viewModel.completedDate {
+                VStack(alignment: .leading, spacing: AppSpacing.formInner) {
+                    FormItemTitle("達成日")
+                    LocalDateField(
+                        label: "達成日",
+                        value: Binding(get: { completedDate }, set: { viewModel.completedDate = $0 }),
+                        latest: viewModel.today
+                    )
+                }
+            }
             WishDatePicker(kind: $viewModel.dateKind, date: $viewModel.date)
             deleteButton
         }

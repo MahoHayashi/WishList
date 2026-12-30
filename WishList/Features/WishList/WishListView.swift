@@ -57,6 +57,16 @@ struct WishListView: View {
                 }
             }
         }
+        .overlay(alignment: .bottom) { celebrationToast }
+        .sensoryFeedback(.impact(weight: .light), trigger: viewModel.completionCount)
+        .sensoryFeedback(.success, trigger: viewModel.celebration) { _, celebration in celebration != nil }
+        .task(id: viewModel.celebration) {
+            guard let celebration = viewModel.celebration else { return }
+            AccessibilityNotification.Announcement(Self.celebrationMessage).post()
+            // 途中で次のお祝いに変わったら、片付けは新しいほうに任せる。
+            guard (try? await Task.sleep(for: .seconds(2.2))) != nil else { return }
+            viewModel.finishCelebration(celebration)
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { addMenu }
         }
@@ -103,6 +113,23 @@ struct WishListView: View {
             Text(viewModel.completionErrorMessage ?? "")
         }
         .task(id: viewModel.attempt) { await viewModel.observe() }
+    }
+
+    private static let celebrationMessage = "すべてのWishを叶えました！"
+
+    /// ページ番号の上に出す。下の行やボタンは、出ている間も押せる。
+    private var celebrationToast: some View {
+        ZStack {
+            if let celebration = viewModel.celebration {
+                CelebrationToast(message: Self.celebrationMessage)
+                    .id(celebration)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 16)))
+            }
+        }
+        .animation(.easeOut(duration: 0.25), value: viewModel.celebration)
+        .padding(.horizontal, AppSpacing.pageLeading)
+        .padding(.bottom, 64)
+        .allowsHitTesting(false)
     }
 
     /// 紙1枚。見出しからページ番号まで、まとめてめくれる。

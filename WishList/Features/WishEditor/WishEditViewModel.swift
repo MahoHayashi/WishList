@@ -10,6 +10,10 @@ final class WishEditViewModel {
     private(set) var categoryID: UUID?
     var dateKind: WishDateKind
     var date: LocalDate
+    /// 達成日。`nil`は未達成。達成の切り替えは一覧の丸で行い、ここでは日付だけを変える。
+    var completedDate: LocalDate?
+    /// 達成日に選べる最後の日。
+    let today: LocalDate
     /// 保存や削除に失敗したときのメッセージ。画面が閉じると`nil`に戻す。
     var errorMessage: String?
     private(set) var errorTitle = ""
@@ -31,7 +35,9 @@ final class WishEditViewModel {
         title = wish.title
         categoryID = wish.categoryID
         dateKind = wish.plannedDate != nil ? .planned : wish.dueDate != nil ? .due : .none
-        date = wish.plannedDate ?? wish.dueDate ?? LocalDate(now(), in: timeZone)
+        today = LocalDate(now(), in: timeZone)
+        date = wish.plannedDate ?? wish.dueDate ?? today
+        completedDate = wish.completedDate
     }
 
     var canSave: Bool {
@@ -52,6 +58,7 @@ final class WishEditViewModel {
             edited.categoryID = categoryID
             edited.plannedDate = dateKind == .planned ? date : nil
             edited.dueDate = dateKind == .due ? date : nil
+            edited.completedDate = completedDate
             edited.updatedAt = now()
             try await wishClient.save(edited)
         }
