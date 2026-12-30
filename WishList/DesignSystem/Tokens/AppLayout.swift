@@ -16,6 +16,10 @@ enum AppSpacing {
     static let emptyStateTop: CGFloat = 160
     /// 入力項目の見出しと欄の間
     static let fieldLabel: CGFloat = 6
+    /// 入力項目どうしの間隔
+    static let formItem: CGFloat = 22
+    /// 入力項目の中の部品どうしの間隔
+    static let formInner: CGFloat = 8
     /// 入力欄の左右の内側
     static let inputHorizontal: CGFloat = 14
 }
@@ -25,6 +29,8 @@ enum AppSize {
     /// 押せる範囲の最小値。見た目が小さい部品でも、縦横ともこれ以上にする
     static let minimumTapTarget: CGFloat = 44
     static let inputHeight: CGFloat = 48
+    /// 見出しが中に入った欄（開始・終了）
+    static let periodFieldHeight: CGFloat = 56
     /// ナビゲーションの「完了」「保存」の幅
     static let primaryButtonMinWidth: CGFloat = 64
 
