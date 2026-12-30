@@ -22,15 +22,13 @@ final class WishListUITests: XCTestCase {
         // Put teardown code here. This method is called after the invocation of each test method in the class.
     }
 
+    /// 端末のデータベースを開けて、起動エラーの画面が出ないこと。
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    func testLaunchWithoutError() throws {
         let app = XCUIApplication()
         app.launch()
 
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
+        XCTAssertFalse(app.buttons["もう一度試す"].waitForExistence(timeout: 3))
     }
 
     @MainActor
