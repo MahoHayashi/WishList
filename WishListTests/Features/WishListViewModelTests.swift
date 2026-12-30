@@ -39,7 +39,7 @@ struct WishListViewModelTests {
         return WishListViewModel(
             bookID: bookID,
             wishClient: wishClient,
-            categoryClient: CategoryClient { _ in stream(categories) }
+            categoryClient: CategoryClient(observe: { _ in stream(categories) }, save: { _ in })
         )
     }
 
@@ -90,7 +90,7 @@ struct WishListViewModelTests {
         let (updates, continuation) = AsyncThrowingStream.makeStream(of: [Wish].self)
         var wishClient = WishClient.preview([])
         wishClient.observe = { _ in updates }
-        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient { _ in stream([[]]) })
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }))
         let wishes = try makeWishes(13)
         let observation = Task { await viewModel.observe() }
         continuation.yield(wishes)
@@ -124,7 +124,7 @@ struct WishListViewModelTests {
         let (updates, continuation) = AsyncThrowingStream.makeStream(of: [WishList.Category].self)
         var wishClient = WishClient.preview([])
         wishClient.observe = { _ in stream([[]]) }
-        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient { _ in updates })
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in updates }, save: { _ in }))
         let observation = Task { await viewModel.observe() }
         continuation.yield(categories)
         while viewModel.phase == .loading { await Task.yield() }

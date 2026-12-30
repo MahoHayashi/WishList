@@ -5,4 +5,7 @@ nonisolated struct CategoryClient: Sendable {
     /// 指定した本のカテゴリを並び順に流す。
     /// 本を作ると、最初から用意するカテゴリが自動で入る。
     var observe: @Sendable (_ bookID: UUID) -> AsyncThrowingStream<[Category], any Error>
+    /// 同じidのカテゴリがあれば更新し、なければ追加する。
+    /// 本がないときは`DomainError.notFound`を投げる。
+    var save: @Sendable (Category) async throws -> Void
 }
