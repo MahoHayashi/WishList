@@ -60,8 +60,27 @@ final class WishListUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["まだWishがありません"].waitForExistence(timeout: 5))
         app.buttons["Travel"].tap()
         XCTAssertTrue(app.staticTexts["このカテゴリのWishはありません"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["My WishList"].waitForExistence(timeout: 5))
+    }
 
-        // 「＋」のメニューからカテゴリとWishを追加できること。
+    /// 本を開いて、カテゴリとWishを追加し、達成、編集、削除ができること。
+    @MainActor
+    func testManageWish() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-inMemoryStore"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["まだ本がありません"].waitForExistence(timeout: 5))
+        app.buttons["本を作る"].firstMatch.tap()
+        let titleField = app.textFields["本のタイトル、必須"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        titleField.tap()
+        titleField.typeText("Trip")
+        app.buttons["完了"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["完了"].waitForNonExistence(timeout: 5))
+        app.buttons["Trip"].tap()
+        XCTAssertTrue(app.staticTexts["まだWishがありません"].waitForExistence(timeout: 5))
+
         app.buttons["追加"].tap()
         app.buttons["カテゴリを追加"].tap()
         let nameField = app.textFields["カテゴリの名前、必須"]
@@ -83,8 +102,31 @@ final class WishListUITests: XCTestCase {
         app.buttons["保存"].tap()
         XCTAssertTrue(wishField.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["See the sea"].firstMatch.waitForExistence(timeout: 5))
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["My WishList"].waitForExistence(timeout: 5))
+
+        // 丸を押すと達成、それより右を押すと編集が開くこと。
+        let check = app.descendants(matching: .any)["See the seaの達成"].firstMatch
+        XCTAssertEqual(check.value as? String, "未達成")
+        check.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["1個中1個達成"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Wishを編集"].exists)
+        check.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["1個中0個達成"].firstMatch.waitForExistence(timeout: 5))
+
+        app.buttons["See the sea"].tap()
+        XCTAssertTrue(app.staticTexts["Wishを編集"].waitForExistence(timeout: 5))
+        wishField.tap()
+        wishField.typeText(" again\n")
+        app.buttons["保存"].tap()
+        XCTAssertTrue(wishField.waitForNonExistence(timeout: 5))
+        let edited = app.buttons.matching(NSPredicate(format: "label CONTAINS 'again' AND NOT label ENDSWITH '達成'")).firstMatch
+        XCTAssertTrue(edited.waitForExistence(timeout: 5))
+
+        edited.tap()
+        XCTAssertTrue(wishField.waitForExistence(timeout: 5))
+        if !app.buttons["Wishを削除"].isHittable { app.swipeUp() }
+        app.buttons["Wishを削除"].tap()
+        app.alerts.buttons["削除"].tap()
+        XCTAssertTrue(app.staticTexts["まだWishがありません"].waitForExistence(timeout: 5))
     }
 
     @MainActor

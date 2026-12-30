@@ -5,17 +5,10 @@ import Observation
 @MainActor
 @Observable
 final class WishAddViewModel {
-    /// 日付の指定。追加では1つだけ選ぶ。
-    enum DateKind: Hashable {
-        case none
-        case planned
-        case due
-    }
-
     var title = ""
     /// `nil`はカテゴリ未選択。
     private(set) var categoryID: UUID?
-    var dateKind = DateKind.none
+    var dateKind = WishDateKind.none
     var date: LocalDate
     /// 保存に失敗したときのメッセージ。画面が閉じると`nil`に戻す。
     var saveErrorMessage: String?

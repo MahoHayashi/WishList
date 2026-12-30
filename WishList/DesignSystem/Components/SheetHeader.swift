@@ -33,7 +33,8 @@ struct FormSheet<Content: View>: View {
     /// 標準の文字サイズで、内容がちょうど入る高さ。
     let height: CGFloat
     let isSaving: Bool
-    /// 保存に失敗したときのメッセージ。
+    var errorTitle = "保存できませんでした"
+    /// 保存などに失敗したときのメッセージ。
     @Binding var errorMessage: String?
     @ViewBuilder let content: Content
 
@@ -54,7 +55,7 @@ struct FormSheet<Content: View>: View {
         .presentationDetents(dynamicTypeSize > .xLarge ? [.large] : [.height(height), .large])
         .presentationDragIndicator(.hidden)
         .alert(
-            "保存できませんでした",
+            errorTitle,
             isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
         ) {
             Button("OK") {}

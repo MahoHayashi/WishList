@@ -10,6 +10,7 @@ struct WishListView: View {
 
     @State private var isAddingWish = false
     @State private var isAddingCategory = false
+    @State private var editingWish: Wish?
     /// 追加したばかりのカテゴリ。チップに並んだら、見える位置まで動かす。
     @State private var addedCategoryID: UUID?
 
@@ -82,6 +83,24 @@ struct WishListView: View {
             ) {
                 addedCategoryID = $0
             }
+        }
+        .sheet(item: $editingWish) { wish in
+            WishEditView(
+                viewModel: WishEditViewModel(wish: wish, wishClient: wishClient),
+                categories: viewModel.categories,
+                theme: theme
+            )
+        }
+        .alert(
+            "保存できませんでした",
+            isPresented: Binding(
+                get: { viewModel.completionErrorMessage != nil },
+                set: { if !$0 { viewModel.completionErrorMessage = nil } }
+            )
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(viewModel.completionErrorMessage ?? "")
         }
         .task(id: viewModel.attempt) { await viewModel.observe() }
     }
@@ -227,7 +246,12 @@ struct WishListView: View {
         } else {
             VStack(spacing: AppSpacing.wishRow) {
                 ForEach(wishes) { wish in
-                    WishRow(wish: wish, category: viewModel.category(of: wish))
+                    WishRow(
+                        wish: wish,
+                        category: viewModel.category(of: wish),
+                        toggleCompletion: { Task { await viewModel.toggleCompletion(wishID: wish.id) } },
+                        edit: { editingWish = wish }
+                    )
                         .frame(height: rowHeight)
                 }
             }

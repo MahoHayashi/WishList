@@ -173,4 +173,55 @@ struct WishListViewModelTests {
         #expect(viewModel.nextWishSortIndex == 7)
         #expect(viewModel.nextCategorySortIndex == 0)
     }
+
+    @Test func 達成を押すと今日の日付が付きもう一度押すと消える() async throws {
+        let wish = try #require(try makeWishes(1).first)
+        let saved = AsyncStream.makeStream(of: Wish.self)
+        let updates = AsyncThrowingStream<[Wish], any Error>.makeStream()
+        updates.continuation.yield([wish])
+        var client = WishClient.preview([])
+        client.observe = { _ in updates.stream }
+        client.save = {
+            saved.continuation.yield($0)
+            updates.continuation.yield([$0])
+        }
+        // 日本時間では2026年12月31日0時。
+        let now = Date(timeIntervalSince1970: 1_798_642_800)
+        let viewModel = WishListViewModel(
+            bookID: bookID,
+            wishClient: client,
+            categoryClient: .preview([]),
+            timeZone: try #require(TimeZone(identifier: "Asia/Tokyo")),
+            now: { now }
+        )
+        let observing = Task { await viewModel.observe() }
+        defer { observing.cancel() }
+        while viewModel.phase != .loaded { await Task.yield() }
+
+        await viewModel.toggleCompletion(wishID: wish.id)
+        while viewModel.progress.completedCount == 0 { await Task.yield() }
+        await viewModel.toggleCompletion(wishID: wish.id)
+        saved.continuation.finish()
+
+        var results: [Wish] = []
+        for await value in saved.stream { results.append(value) }
+        #expect(results.map { $0.completedDate?.string } == ["2026-12-31", nil])
+        #expect(results.allSatisfy { $0.updatedAt == now && $0.title == wish.title })
+    }
+
+    @Test func 達成を保存できないと理由を出し元のままにする() async throws {
+        let wishes = try makeWishes(1)
+        var client = WishClient.preview(wishes)
+        client.observe = { _ in stream([wishes]) }
+        client.save = { _ in throw DomainError.storage }
+        let viewModel = WishListViewModel(
+            bookID: bookID,
+            wishClient: client,
+            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in })
+        )
+        await viewModel.observe()
+        await viewModel.toggleCompletion(wishID: wishes[0].id)
+        #expect(viewModel.completionErrorMessage == DomainError.storage.localizedDescription)
+        #expect(viewModel.progress.completedCount == 0)
+    }
 }
