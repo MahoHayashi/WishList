@@ -35,21 +35,14 @@ struct BookCreationView: View {
     }
 
     private var header: some View {
-        HStack {
-            CircleIconButton(systemImage: "xmark", label: "閉じる") { dismiss() }
-            Text("本を作る")
-                .font(AppFont.sheetTitle.font)
-                .foregroundStyle(AppColor.textStrong)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-            Button("完了", action: save)
-                .buttonStyle(.primaryNavigation)
-                .disabled(!viewModel.canSave)
-        }
+        SheetHeader(
+            title: "本を作る",
+            submitTitle: "完了",
+            canSubmit: viewModel.canSave,
+            close: { dismiss() },
+            submit: save
+        )
         .disabled(viewModel.isSaving)
-        .padding(.horizontal, AppSpacing.screenHorizontal)
     }
 
     private var form: some View {

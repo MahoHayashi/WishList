@@ -167,6 +167,29 @@ struct LocalRepositoryWishTests {
         #expect(try await current(clients.wishes.observeAll()) == [])
     }
 
+    @Test func 追加したカテゴリが最後に並びWishに付けられる() async throws {
+        let clients = try await makeClients()
+        let book = try makeBook()
+        var category = try WishList.Category(id: UUID(), bookID: book.id, name: "推し活", sortIndex: 8)
+        let unsaved = category
+        await #expect(throws: DomainError.notFound) {
+            try await clients.categories.save(unsaved)
+        }
+
+        try await clients.books.save(book)
+        try await clients.categories.save(category)
+        try category.rename(to: "ライブ")
+        try await clients.categories.save(category)
+        let saved = try await current(clients.categories.observe(book.id))
+        #expect(saved.count == CategoryPreset.allCases.count + 1)
+        #expect(saved.last == category)
+
+        var wish = try makeWish(in: book)
+        wish.categoryID = category.id
+        try await clients.wishes.save(wish)
+        #expect(try await current(clients.wishes.observe(book.id)) == [wish])
+    }
+
     @Test func 読めない日付はエラーとして伝わる() async throws {
         let container = try LocalStore.makeContainer(at: .inMemory)
         let context = ModelContext(container)

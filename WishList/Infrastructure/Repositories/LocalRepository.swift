@@ -110,6 +110,22 @@ actor LocalRepository {
         }
     }
 
+    func save(_ category: Category) throws(DomainError) {
+        let id = category.id
+        let bookID = category.bookID
+        try write {
+            guard try first(#Predicate<WishBookRecord> { $0.id == bookID }) != nil else {
+                throw DomainError.notFound
+            }
+            if let record = try first(#Predicate<CategoryRecord> { $0.id == id }) {
+                record.update(from: category)
+            } else {
+                modelContext.insert(CategoryRecord(category))
+            }
+        }
+        notify(.categories)
+    }
+
     // MARK: - 読み書きの共通部分
 
     private func fetch<Record: PersistentModel>(_ descriptor: FetchDescriptor<Record>) throws -> [Record] {
@@ -199,6 +215,9 @@ nonisolated extension WishClient {
 
 nonisolated extension CategoryClient {
     static func local(_ repository: LocalRepository) -> CategoryClient {
-        CategoryClient(observe: { repository.observeCategories(bookID: $0) })
+        CategoryClient(
+            observe: { repository.observeCategories(bookID: $0) },
+            save: { try await repository.save($0) }
+        )
     }
 }

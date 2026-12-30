@@ -27,14 +27,22 @@ nonisolated struct LocalDate: Hashable, Sendable {
     /// ある時刻の、指定したタイムゾーンでの日付。
     ///
     /// 端末の設定が和暦でも西暦の年になるよう、グレゴリオ暦に固定する。
-    init?(_ date: Date, in timeZone: TimeZone) {
+    init(_ date: Date, in timeZone: TimeZone) {
+        yearMonth = YearMonth(date, in: timeZone)
+        day = min(Self.calendar(in: timeZone).component(.day, from: date), yearMonth.numberOfDays)
+    }
+
+    /// 指定したタイムゾーンでの、その日の正午。日付を選ぶ部品に渡すときに使う。
+    ///
+    /// 夏時間の切り替えで0時がない日もあるため、正午にする。
+    func noon(in timeZone: TimeZone) -> Date? {
+        Self.calendar(in: timeZone).date(from: DateComponents(year: year, month: month, day: day, hour: 12))
+    }
+
+    private static func calendar(in timeZone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        self.init(
-            year: calendar.component(.year, from: date),
-            month: calendar.component(.month, from: date),
-            day: calendar.component(.day, from: date)
-        )
+        return calendar
     }
 
     /// 保存に使う`YYYY-MM-DD`形式の文字列。
