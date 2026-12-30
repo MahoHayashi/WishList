@@ -18,7 +18,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AppFont.button.font)
-            .foregroundStyle(AppColor.textStrong)
+            .foregroundStyle(isEnabled ? AppColor.textStrong : AppColor.textSub)
             .padding(.horizontal, AppSpacing.cardPadding)
             .frame(minWidth: AppSize.primaryButtonMinWidth, minHeight: AppSize.minimumTapTarget)
             .contentShape(.capsule)
