@@ -9,9 +9,11 @@ import SwiftUI
 
 @main
 struct WishListApp: App {
+    @State private var viewModel = AppViewModel.live()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            AppView(viewModel: viewModel)
         }
     }
 }
