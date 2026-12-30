@@ -200,7 +200,10 @@ struct WishListViewModelTests {
 
         await viewModel.toggleCompletion(wishID: wish.id)
         while viewModel.progress.completedCount == 0 { await Task.yield() }
+        #expect(viewModel.celebration == 1)
         await viewModel.toggleCompletion(wishID: wish.id)
+        // 取り消したら、お祝いも消す。
+        #expect(viewModel.celebration == nil)
         saved.continuation.finish()
 
         var results: [Wish] = []
@@ -223,5 +226,22 @@ struct WishListViewModelTests {
         await viewModel.toggleCompletion(wishID: wishes[0].id)
         #expect(viewModel.completionErrorMessage == DomainError.storage.localizedDescription)
         #expect(viewModel.progress.completedCount == 0)
+        #expect(viewModel.celebration == nil)
+    }
+
+    @Test func 続けて達成すると新しいお祝いだけが残る() async throws {
+        let wishes = try makeWishes(2)
+        let viewModel = makeViewModel(wishes: [wishes])
+        await viewModel.observe()
+        await viewModel.toggleCompletion(wishID: wishes[0].id)
+        let first = try #require(viewModel.celebration)
+        await viewModel.toggleCompletion(wishID: wishes[1].id)
+        let second = try #require(viewModel.celebration)
+        #expect(first != second)
+
+        viewModel.finishCelebration(first)
+        #expect(viewModel.celebration == second)
+        viewModel.finishCelebration(second)
+        #expect(viewModel.celebration == nil)
     }
 }
