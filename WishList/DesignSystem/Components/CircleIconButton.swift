@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// アイコンだけの丸ボタン。戻る、閉じる、追加に使う。
+///
+/// iOS 26以降はLiquid Glass、それより前は塗りと枠で表示する。
 struct CircleIconButton: View {
     let systemImage: String
     /// VoiceOverで読み上げる名前
@@ -13,13 +15,25 @@ struct CircleIconButton: View {
                 .font(.system(size: 17, weight: .regular))
                 .foregroundStyle(AppColor.textStrong)
                 .frame(width: AppSize.minimumTapTarget, height: AppSize.minimumTapTarget)
-                .background(AppColor.surface, in: .circle)
-                .overlay { Circle().strokeBorder(AppColor.line) }
                 .contentShape(.circle)
-                .appShadow(.navigationButton)
+                .modifier(CircleGlassBackground())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+private struct CircleGlassBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            // 縁と影はガラスに含まれるので付けない。
+            content.glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            content
+                .background(AppColor.surface, in: .circle)
+                .overlay { Circle().strokeBorder(AppColor.line) }
+                .appShadow(.navigationButton)
+        }
     }
 }
 
