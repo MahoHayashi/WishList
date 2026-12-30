@@ -319,7 +319,7 @@ spec.mdのカラーパレットをColor AssetsとDesign Tokensに定義する。
 | WishRow | チェック、カテゴリ、日付、サムネイル |
 | CategoryChip | 横スクロール、選択状態 |
 | BingoGrid | サイズ可変のLazyVGrid、達成ラインの強調 |
-| PageTurn | rotation3DEffect、DragGesture、ページ送りボタン |
+| PageTurn | めくる間だけページを画像にし、縦に切った層を立体に並べて紙をしならせる。DragGesture、ページ送りボタン |
 | EditorSheet | sheet / presentationDetents、入力バリデーション |
 
 固定390pxのレイアウトにせず、Dynamic Type、VoiceOver、44ptを目安としたタップ領域、Reduce Motionに対応する。大きい文字サイズでは1ページの件数を減らすかスクロール可能にする。色だけで達成状態を伝えない。ダークモードは別途デザイン確認し、未対応のまま低コントラストにならないよう初期はライト配色固定も候補とする。
