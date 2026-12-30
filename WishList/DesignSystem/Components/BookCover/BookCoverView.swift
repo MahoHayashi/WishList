@@ -7,6 +7,7 @@ struct BookCoverView: View {
     let title: String
     let theme: BookThemeColor
     let decoration: BookDecoration
+    /// `nil`（期限なし）のときは、表紙に何も書かない。
     let period: BookPeriod?
     let progress: WishProgress
 
@@ -21,7 +22,13 @@ struct BookCoverView: View {
             .dynamicTypeSize(...DynamicTypeSize.large)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
-            .accessibilityValue("\(period.displayText)、\(progress.totalCount)個中\(progress.completedCount)個達成")
+            .accessibilityValue(spokenDetail)
+    }
+
+    private var spokenDetail: String {
+        let achievement = "\(progress.totalCount)個中\(progress.completedCount)個達成"
+        guard let period else { return achievement }
+        return "\(period.displayText)、\(achievement)"
     }
 
     private func cover(scale: CGFloat) -> some View {
@@ -42,10 +49,12 @@ struct BookCoverView: View {
                 .font(AppFont.coverTitle.font(scale: scale))
                 .foregroundStyle(AppColor.textStrong)
                 .lineLimit(2)
-            Text(period.displayText)
-                .font(AppFont.coverPeriod.font(scale: scale))
-                .foregroundStyle(AppColor.textSub)
-                .lineLimit(1)
+            if let period {
+                Text(period.displayText)
+                    .font(AppFont.coverPeriod.font(scale: scale))
+                    .foregroundStyle(AppColor.textSub)
+                    .lineLimit(1)
+            }
             Spacer(minLength: 0)
             DashedLine()
             Text("\(progress.completedCount) / \(progress.totalCount) Wishes")
