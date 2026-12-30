@@ -5,6 +5,8 @@ struct LabeledTextField: View {
     let title: String
     let placeholder: String
     var isRequired = false
+    /// 改行できる、縦に広い欄にする。
+    var isMultiline = false
     @Binding var text: String
 
     var body: some View {
@@ -22,12 +24,17 @@ struct LabeledTextField: View {
             TextField(
                 title,
                 text: $text,
-                prompt: Text(placeholder).foregroundStyle(AppColor.textSub)
+                prompt: Text(placeholder).foregroundStyle(AppColor.textSub),
+                axis: isMultiline ? .vertical : .horizontal
             )
             .font(AppFont.input.font)
             .foregroundStyle(AppColor.textStrong)
             .padding(.horizontal, AppSpacing.inputHorizontal)
-            .frame(minHeight: AppSize.inputHeight)
+            .padding(.vertical, isMultiline ? AppSpacing.cardGap : 0)
+            .frame(
+                minHeight: isMultiline ? AppSize.multilineInputHeight : AppSize.inputHeight,
+                alignment: isMultiline ? .topLeading : .center
+            )
             .background(AppColor.background, in: .rect(cornerRadius: AppRadius.input))
             .overlay {
                 RoundedRectangle(cornerRadius: AppRadius.input).strokeBorder(AppColor.lineStrong)

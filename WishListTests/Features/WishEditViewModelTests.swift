@@ -20,8 +20,23 @@ struct WishEditViewModelTests {
         )
     }
 
-    private func makeViewModel(_ wish: Wish, client: WishClient) -> WishEditViewModel {
-        WishEditViewModel(wish: wish, wishClient: client, now: { [now] in now })
+    private func makeViewModel(
+        _ wish: Wish,
+        memory: WishMemory? = nil,
+        client: WishClient = .preview([]),
+        memoryClient: MemoryClient = .preview([]),
+        photoClient: PhotoClient = .preview,
+        timeZone: TimeZone = .current
+    ) -> WishEditViewModel {
+        WishEditViewModel(
+            wish: wish,
+            memory: memory ?? WishMemory(for: wish),
+            wishClient: client,
+            memoryClient: memoryClient,
+            photoClient: photoClient,
+            timeZone: timeZone,
+            now: { [now] in now }
+        )
     }
 
     @Test func 編集した内容だけが変わり予定日を期限に変えられる() async throws {
@@ -59,12 +74,12 @@ struct WishEditViewModelTests {
         var wish = try makeWish()
         wish.plannedDate = nil
         wish.dueDate = LocalDate(string: "2027-03-31")
-        let withDue = WishEditViewModel(wish: wish, wishClient: .preview([]), timeZone: tokyo, now: { [now] in now })
+        let withDue = makeViewModel(wish, timeZone: tokyo)
         #expect(withDue.dateKind == .due)
         #expect(withDue.date == wish.dueDate)
 
         wish.dueDate = nil
-        let withoutDate = WishEditViewModel(wish: wish, wishClient: .preview([]), timeZone: tokyo, now: { [now] in now })
+        let withoutDate = makeViewModel(wish, timeZone: tokyo)
         #expect(withoutDate.dateKind == .none)
         #expect(withoutDate.date.string == "2026-12-31")
     }
@@ -120,5 +135,59 @@ struct WishEditViewModelTests {
         #expect(viewModel.errorTitle == "削除できませんでした")
         #expect(viewModel.errorMessage == DomainError.storage.localizedDescription)
         #expect(viewModel.canSave)
+    }
+
+    // MARK: - 思い出
+
+    @Test func 写真とコメントを保存する() async throws {
+        let wish = try makeWish()
+        let saved = AsyncStream.makeStream(of: WishMemory.self)
+        let photos = [WishPhoto.sample(), .sample()]
+        let viewModel = makeViewModel(
+            wish,
+            memoryClient: MemoryClient(observe: { _ in AsyncThrowingStream { $0.finish() } }, save: { saved.continuation.yield($0) }),
+            photoClient: PhotoClient(add: { photos[Int($0[0])] }, load: { _, _ in throw DomainError.storage })
+        )
+        await viewModel.addPhotos([{ Data([0]) }, { Data([1]) }])
+        viewModel.setRepresentative(photos[1])
+        viewModel.comment = " きれいだった\n"
+        #expect(await viewModel.save())
+        saved.continuation.finish()
+
+        var results: [WishMemory] = []
+        for await value in saved.stream { results.append(value) }
+        #expect(results == [WishMemory(
+            wishID: wish.id, bookID: wish.bookID, comment: "きれいだった", photos: photos, representativePhotoID: photos[1].id
+        )])
+    }
+
+    @Test func 思い出を変えていなければ保存しない() async throws {
+        let viewModel = makeViewModel(
+            try makeWish(),
+            memoryClient: MemoryClient(observe: { _ in AsyncThrowingStream { $0.finish() } }, save: { _ in Issue.record("保存してはいけない") })
+        )
+        #expect(await viewModel.save())
+    }
+
+    @Test func 読めない写真があると理由を出しそれまでの写真は残す() async throws {
+        let viewModel = makeViewModel(try makeWish())
+        await viewModel.addPhotos([{ Data() }, { nil }, { Data() }])
+        #expect(viewModel.memory.photos.count == 1)
+        #expect(viewModel.errorMessage == ValidationError.unreadablePhoto.message)
+        #expect(viewModel.canSave)
+
+        await viewModel.addPhotos(Array(repeating: { Data() }, count: 5))
+        #expect(viewModel.memory.photos.count == WishMemory.maximumPhotoCount)
+        #expect(viewModel.errorMessage == ValidationError.tooManyPhotos.message)
+    }
+
+    @Test func コメントの欄は達成済みか書いてあるときだけ出す() throws {
+        var wish = try makeWish()
+        #expect(makeViewModel(wish).showsComment)
+        wish.completedDate = nil
+        #expect(!makeViewModel(wish).showsComment)
+        var memory = WishMemory(for: wish)
+        memory.comment = "きれいだった"
+        #expect(makeViewModel(wish, memory: memory).showsComment)
     }
 }

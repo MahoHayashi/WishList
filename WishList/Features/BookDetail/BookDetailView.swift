@@ -3,12 +3,11 @@ import SwiftUI
 /// 本を開いた画面。`NavigationStack`の中に表示する。
 struct BookDetailView: View {
     let book: WishBook
-    let wishClient: WishClient
-    let categoryClient: CategoryClient
+    let dependencies: AppDependencies
 
     var body: some View {
         BookPageView(theme: book.themeColor) {
-            WishListView(book: book, wishClient: wishClient, categoryClient: categoryClient)
+            WishListView(book: book, dependencies: dependencies)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, AppSpacing.cardGap)
@@ -47,11 +46,11 @@ private struct BookDetailPreview: View {
 
     var body: some View {
         if let book = WishBook.samples.first, let categories = try? Category.presets(for: book.id) {
+            let wishes = isEmpty ? [] : Wish.detailSamples(for: book, categories: categories)
             NavigationStack {
                 BookDetailView(
                     book: book,
-                    wishClient: .preview(isEmpty ? [] : Wish.detailSamples(for: book, categories: categories)),
-                    categoryClient: .preview(categories)
+                    dependencies: .preview(wishes: wishes, categories: categories, memories: WishMemory.samples(for: wishes))
                 )
             }
         }

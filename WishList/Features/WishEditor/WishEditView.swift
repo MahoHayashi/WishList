@@ -1,18 +1,22 @@
 import SwiftUI
 
-/// Wishを編集するシート。
+/// Wishと、その思い出を編集するシート。
 struct WishEditView: View {
     let categories: [Category]
     let theme: BookThemeColor
+    let photoClient: PhotoClient
+    let onDelete: () -> Void
 
     @State private var viewModel: WishEditViewModel
     @State private var isConfirmingDelete = false
     @Environment(\.dismiss) private var dismiss
 
-    init(viewModel: @autoclosure @escaping () -> WishEditViewModel, categories: [Category], theme: BookThemeColor) {
+    init(viewModel: @autoclosure @escaping () -> WishEditViewModel, categories: [Category], theme: BookThemeColor, photoClient: PhotoClient, onDelete: @escaping () -> Void = {}) {
         _viewModel = State(initialValue: viewModel())
         self.categories = categories
         self.theme = theme
+        self.photoClient = photoClient
+        self.onDelete = onDelete
     }
 
     var body: some View {
@@ -25,7 +29,7 @@ struct WishEditView: View {
                 close: { dismiss() },
                 submit: { run(viewModel.save) }
             ),
-            height: viewModel.completedDate == nil ? 610 : 710,
+            height: viewModel.showsComment ? 860 : 740,
             isSaving: viewModel.isSaving,
             errorTitle: viewModel.errorTitle,
             errorMessage: $viewModel.errorMessage
@@ -53,6 +57,15 @@ struct WishEditView: View {
                 }
             }
             WishDatePicker(kind: $viewModel.dateKind, date: $viewModel.date)
+            WishPhotosEditor(viewModel: viewModel, photoClient: photoClient)
+            if viewModel.showsComment {
+                LabeledTextField(
+                    title: "コメント",
+                    placeholder: "例：朝早く行ったら空いていて、きれいだった",
+                    isMultiline: true,
+                    text: $viewModel.comment
+                )
+            }
             deleteButton
         }
     }
@@ -72,17 +85,19 @@ struct WishEditView: View {
         }
         .buttonStyle(.plain)
         .alert("このWishを削除しますか？", isPresented: $isConfirmingDelete) {
-            Button("削除", role: .destructive) { run(viewModel.delete) }
+            Button("削除", role: .destructive) { run(viewModel.delete, onSuccess: onDelete) }
             Button("キャンセル", role: .cancel) {}
         } message: {
-            Text("削除すると元に戻せません。")
+            Text(viewModel.memory.isEmpty ? "削除すると元に戻せません。" : "写真とコメントも削除され、元に戻せません。")
         }
     }
 
     /// うまくいったら閉じる。
-    private func run(_ action: @escaping () async -> Bool) {
+    private func run(_ action: @escaping () async -> Bool, onSuccess: @escaping () -> Void = {}) {
         Task {
-            if await action() { dismiss() }
+            guard await action() else { return }
+            dismiss()
+            onSuccess()
         }
     }
 }
@@ -103,9 +118,16 @@ struct WishEditView: View {
     ) {
         Color.clear.sheet(isPresented: .constant(true)) {
             WishEditView(
-                viewModel: WishEditViewModel(wish: wish, wishClient: .preview([])),
+                viewModel: WishEditViewModel(
+                    wish: wish,
+                    memory: WishMemory(for: wish),
+                    wishClient: .preview([]),
+                    memoryClient: .preview([]),
+                    photoClient: .preview
+                ),
                 categories: categories,
-                theme: .dustyPink
+                theme: .dustyPink,
+                photoClient: .preview
             )
         }
     }

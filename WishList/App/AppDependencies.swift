@@ -26,14 +26,6 @@ nonisolated struct AppDependencies: Sendable {
         }
     }
 
-    init(repository: LocalRepository, photoStore: PhotoStore) {
-        bookClient = .local(repository, photoStore: photoStore)
-        wishClient = .local(repository, photoStore: photoStore)
-        categoryClient = .local(repository)
-        memoryClient = .local(repository, photoStore: photoStore)
-        photoClient = .local(photoStore)
-    }
-
     private static func makePhotoStore() throws -> PhotoStore {
         #if DEBUG
         // メモリに保存するときに標準のフォルダを使うと、端末に残っている写真を「使われていない」として消してしまう。
@@ -50,5 +42,17 @@ nonisolated struct AppDependencies: Sendable {
         if ProcessInfo.processInfo.arguments.contains("-inMemoryStore") { return .inMemory }
         #endif
         return .standard
+    }
+}
+
+nonisolated extension AppDependencies {
+    init(repository: LocalRepository, photoStore: PhotoStore) {
+        self.init(
+            bookClient: .local(repository, photoStore: photoStore),
+            wishClient: .local(repository, photoStore: photoStore),
+            categoryClient: .local(repository),
+            memoryClient: .local(repository, photoStore: photoStore),
+            photoClient: .local(photoStore)
+        )
     }
 }

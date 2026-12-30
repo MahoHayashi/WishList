@@ -8,15 +8,14 @@ struct HomeView: View {
     @State private var createdBookID: UUID?
     /// 開いている本。`nil`は本棚を表示している。
     @State private var openedBookID: UUID?
-    private let bookClient: BookClient
-    private let wishClient: WishClient
-    private let categoryClient: CategoryClient
+    private let dependencies: AppDependencies
 
-    init(bookClient: BookClient, wishClient: WishClient, categoryClient: CategoryClient) {
-        self.bookClient = bookClient
-        self.wishClient = wishClient
-        self.categoryClient = categoryClient
-        _viewModel = State(initialValue: HomeViewModel(bookClient: bookClient, wishClient: wishClient))
+    init(dependencies: AppDependencies) {
+        self.dependencies = dependencies
+        _viewModel = State(initialValue: HomeViewModel(
+            bookClient: dependencies.bookClient,
+            wishClient: dependencies.wishClient
+        ))
     }
 
     var body: some View {
@@ -26,7 +25,7 @@ struct HomeView: View {
                 .navigationDestination(item: $openedBookID) { id in
                     // idから引くことで、本を編集したときに開いている画面にも反映される。
                     if let book = viewModel.personalBooks.first(where: { $0.id == id }) {
-                        BookDetailView(book: book, wishClient: wishClient, categoryClient: categoryClient)
+                        BookDetailView(book: book, dependencies: dependencies)
                     }
                 }
         }
@@ -60,7 +59,7 @@ struct HomeView: View {
         }
         .background(AppColor.background)
         .fullScreenCover(isPresented: $isCreatingBook) {
-            BookCreationView(bookClient: bookClient) { createdBookID = $0 }
+            BookCreationView(bookClient: dependencies.bookClient) { createdBookID = $0 }
         }
     }
 
@@ -185,34 +184,37 @@ private struct BookshelfSection: View {
 #if DEBUG
 #Preview("本があるとき") {
     let books = WishBook.samples
-    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)), categoryClient: .preview([]))
+    HomeView(dependencies: .preview(books: books, wishes: Wish.samples(for: books)))
 }
 
 #Preview("2冊のとき") {
     let books = Array(WishBook.samples.prefix(2))
-    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)), categoryClient: .preview([]))
+    HomeView(dependencies: .preview(books: books, wishes: Wish.samples(for: books)))
 }
 
 #Preview("0冊のとき") {
-    HomeView(bookClient: .preview([]), wishClient: .preview([]), categoryClient: .preview([]))
+    HomeView(dependencies: .preview())
 }
 
 #Preview("読み込みに失敗") {
-    HomeView(
+    let preview = AppDependencies.preview()
+    HomeView(dependencies: AppDependencies(
         bookClient: BookClient(
             observe: { AsyncThrowingStream { $0.finish(throwing: DomainError.storage) } },
             save: { _ in },
             delete: { _ in },
             deleteExpired: { _ in }
         ),
-        wishClient: .preview([]),
-        categoryClient: .preview([])
-    )
+        wishClient: preview.wishClient,
+        categoryClient: preview.categoryClient,
+        memoryClient: preview.memoryClient,
+        photoClient: preview.photoClient
+    ))
 }
 
 #Preview("文字サイズ最大") {
     let books = WishBook.samples
-    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)), categoryClient: .preview([]))
+    HomeView(dependencies: .preview(books: books, wishes: Wish.samples(for: books)))
         .dynamicTypeSize(.accessibility5)
 }
 #endif
