@@ -50,8 +50,8 @@ struct LocalDateTests {
         let date = Date(timeIntervalSince1970: 1_798_731_000)
         let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
         let newYork = try #require(TimeZone(identifier: "America/New_York"))
-        #expect(LocalDate(date, in: tokyo)?.string == "2027-01-01")
-        #expect(LocalDate(date, in: newYork)?.string == "2026-12-31")
+        #expect(LocalDate(date, in: tokyo).string == "2027-01-01")
+        #expect(LocalDate(date, in: newYork).string == "2026-12-31")
     }
 }
 
