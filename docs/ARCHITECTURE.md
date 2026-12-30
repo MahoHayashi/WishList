@@ -212,7 +212,7 @@ IDはクライアント生成UUIDを基本とし、FirestoreのユーザーIDは
 | WishMemory | wishID, commonComment, achieverIDs, representativePhotoID |
 | WishPhoto | id, wishID, storageRef, thumbnailRef, sortIndex |
 | PersonalComment | wishID, authorID, text, updatedAt |
-| Category | id, bookID, name, emoji, sortIndex |
+| Category | id, bookID, name, emoji, preset, sortIndex |
 | BingoCard | id, bookID, title, size, hasFreeCenter, template, cells, revision |
 | BingoCell | position, wishID（nullable） |
 | Invitation | id, bookID, tokenHash, status, expiresAt, createdBy |
@@ -222,6 +222,8 @@ IDはクライアント生成UUIDを基本とし、FirestoreのユーザーIDは
 - WishBook 1:N Wish / Category / BingoCard / Membership。
 - Wish 1:0..1 WishMemory、1:0..5 WishPhoto、1:N PersonalComment（著者ごとに1件）。
 - BingoCardのcellsは最大25件の固定長配列として保持。FREEは中央位置とhasFreeCenterから判定し、wishIDを割り当てない。
+- Wishの`isCompleted`は保存せず、`completedDate`があるかどうかから求める。達成を取り消すと`completedDate`は消える。再達成時に前の日付を戻すかは未決定。
+- Categoryの`preset`は最初から用意するカテゴリの種類。独自カテゴリでは空にする。
 - Wishのカテゴリは同じ本に属するもののみ。カテゴリ削除時はOtherへ移動する。
 - 共有本のメンバーはオーナーを含め最大10人。
 - 個人本のSwiftDataモデルには必要に応じ@Relationshipを使用。WishBook削除時のcascadeと、Bingo参照のnull化は明示的にテストする。画像ファイルはDBのcascadeでは消えないため別途削除する。
