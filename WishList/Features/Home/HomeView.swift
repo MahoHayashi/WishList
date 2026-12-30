@@ -16,9 +16,11 @@ struct HomeView: View {
                     .foregroundStyle(AppColor.textStrong)
                     .frame(minHeight: AppSize.minimumTapTarget)
                     .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, AppSpacing.screenHorizontal)
+                // 本棚は画面の端まで広げるため、左右の余白は中身ごとに付ける。
                 content
             }
-            .padding(.horizontal, AppSpacing.screenHorizontal)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, AppSpacing.section)
         }
         .background(AppColor.background)
@@ -34,11 +36,13 @@ struct HomeView: View {
         case .failed(let message):
             ErrorRetryView(message: message, retry: viewModel.retry)
                 .frame(maxWidth: .infinity)
+                .padding(.horizontal, AppSpacing.screenHorizontal)
         case .loaded where viewModel.personalBooks.isEmpty:
             Text("まだ本がありません")
                 .font(AppFont.input.font)
                 .foregroundStyle(AppColor.textSub)
                 .frame(maxWidth: .infinity)
+                .padding(.horizontal, AppSpacing.screenHorizontal)
                 .padding(.top, AppSpacing.emptyStateTop)
         case .loaded:
             BookshelfSection(title: "Personal Books", books: viewModel.personalBooks)
@@ -64,25 +68,33 @@ private struct BookshelfSection: View {
                     count
                 }
             }
+            .padding(.horizontal, AppSpacing.screenHorizontal)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
 
-            // iPhoneの縦向きでは2列になる。
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: BookCoverView.size.width))],
-                spacing: AppSpacing.shelfRow
-            ) {
-                ForEach(books) { book in
-                    BookCoverView(
-                        title: book.title,
-                        theme: book.themeColor,
-                        decoration: book.decoration,
-                        period: book.period,
-                        // Wishを保存できるようになったら、実際の数にする。
-                        progress: WishProgress(wishes: [])
-                    )
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: AppSpacing.shelfBook) {
+                    ForEach(books) { book in
+                        BookCoverView(
+                            title: book.title,
+                            theme: book.themeColor,
+                            decoration: book.decoration,
+                            period: book.period,
+                            // Wishを保存できるようになったら、実際の数にする。
+                            progress: WishProgress(wishes: [])
+                        )
+                        .containerRelativeFrame(.horizontal) { width, _ in
+                            AppSize.shelfBookWidth(in: width)
+                        }
+                    }
                 }
+                .padding(.horizontal, AppSpacing.screenHorizontal)
             }
+            .scrollIndicators(.hidden)
+            // 2冊までは画面に収まるので、横に動かないようにする。
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            // 本の影が切れないようにする。
+            .scrollClipDisabled()
         }
     }
 
@@ -102,6 +114,10 @@ private struct BookshelfSection: View {
 #if DEBUG
 #Preview("本があるとき") {
     HomeView(bookClient: .preview(WishBook.samples))
+}
+
+#Preview("2冊のとき") {
+    HomeView(bookClient: .preview(Array(WishBook.samples.prefix(2))))
 }
 
 #Preview("0冊のとき") {

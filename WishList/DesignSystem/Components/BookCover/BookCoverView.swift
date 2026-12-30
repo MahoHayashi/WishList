@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// 本棚に並べる本の表紙（146×188）。
+/// 本棚に並べる本の表紙。
+///
+/// デザインの146×188を基準に、与えられた幅に合わせて文字や飾りも同じ割合で拡大する。
 struct BookCoverView: View {
     let title: String
     let theme: BookThemeColor
@@ -8,16 +10,13 @@ struct BookCoverView: View {
     let period: BookPeriod?
     let progress: WishProgress
 
-    static let size = CGSize(width: 146, height: 188)
+    private static let baseSize = CGSize(width: 146, height: 188)
 
     var body: some View {
-        BookCoverBase(theme: theme, spineWidth: 14)
-            .overlay(alignment: .topLeading) { CoverDecorationView(decoration: decoration) }
-            .overlay(alignment: .bottom) {
-                label
-                    .padding(EdgeInsets(top: 0, leading: 22, bottom: 9, trailing: 8))
-            }
-            .frame(width: Self.size.width, height: Self.size.height)
+        GeometryReader { geometry in
+            cover(scale: geometry.size.width / Self.baseSize.width)
+        }
+        .aspectRatio(Self.baseSize, contentMode: .fit)
             // 文字がラベルからあふれないよう、標準より大きくしない。内容は読み上げでも分かる。
             .dynamicTypeSize(...DynamicTypeSize.large)
             .accessibilityElement(children: .ignore)
@@ -25,29 +24,41 @@ struct BookCoverView: View {
             .accessibilityValue("\(period.displayText)、\(progress.totalCount)個中\(progress.completedCount)個達成")
     }
 
-    private var label: some View {
+    private func cover(scale: CGFloat) -> some View {
+        BookCoverBase(theme: theme, spineWidth: 14 * scale)
+            .overlay(alignment: .topLeading) {
+                CoverDecorationView(decoration: decoration)
+                    .scaleEffect(scale, anchor: .topLeading)
+            }
+            .overlay(alignment: .bottom) {
+                label(scale: scale)
+                    .padding(EdgeInsets(top: 0, leading: 22 * scale, bottom: 9 * scale, trailing: 8 * scale))
+            }
+    }
+
+    private func label(scale: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(AppFont.coverTitle.font)
+                .font(AppFont.coverTitle.font(scale: scale))
                 .foregroundStyle(AppColor.textStrong)
                 .lineLimit(2)
             Text(period.displayText)
-                .font(AppFont.coverPeriod.font)
+                .font(AppFont.coverPeriod.font(scale: scale))
                 .foregroundStyle(AppColor.textSub)
                 .lineLimit(1)
             Spacer(minLength: 0)
             DashedLine()
             Text("\(progress.completedCount) / \(progress.totalCount) Wishes")
-                .font(AppFont.tag.font)
+                .font(AppFont.tag.font(scale: scale))
                 .foregroundStyle(AppColor.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .padding(.vertical, 2)
+                .padding(.vertical, 2 * scale)
             ProgressBar(fraction: progress.fraction, color: theme.cover)
         }
-        .padding(EdgeInsets(top: 6, leading: 9, bottom: 9, trailing: 9))
+        .padding(EdgeInsets(top: 6 * scale, leading: 9 * scale, bottom: 9 * scale, trailing: 9 * scale))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 100)
+        .frame(height: 100 * scale)
         .background(AppColor.surface, in: .rect(cornerRadius: AppRadius.bookLabel))
     }
 }
