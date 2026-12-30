@@ -8,34 +8,17 @@ struct AppView: View {
         ZStack {
             AppColor.background.ignoresSafeArea()
             switch viewModel.phase {
-            case .loading, .ready:
-                // Phase 1でHomeを作るまでは、背景だけを表示する。
+            case .loading:
                 EmptyView()
+            case .ready(let dependencies):
+                HomeView(bookClient: dependencies.bookClient)
             case .failed(let message):
-                StartupErrorView(message: message) {
+                ErrorRetryView(message: message) {
                     Task { await viewModel.start() }
                 }
             }
         }
         .task { await viewModel.start() }
-    }
-}
-
-/// 起動に失敗したときの表示。
-private struct StartupErrorView: View {
-    let message: String
-    let retry: () -> Void
-
-    var body: some View {
-        VStack(spacing: AppSpacing.cardPadding) {
-            Text(message)
-                .font(AppFont.input.font)
-                .foregroundStyle(AppColor.text)
-                .multilineTextAlignment(.center)
-            Button("もう一度試す", action: retry)
-                .buttonStyle(.primary)
-        }
-        .padding(AppSpacing.screenHorizontal)
     }
 }
 

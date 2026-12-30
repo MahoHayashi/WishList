@@ -8,6 +8,12 @@ enum AppSpacing {
     static let cardPadding: CGFloat = 16
     /// カードどうしの間隔
     static let cardGap: CGFloat = 12
+    /// 画面の中のまとまりどうしの間隔
+    static let section: CGFloat = 24
+    /// 本棚の本どうしの間隔
+    static let shelfBook: CGFloat = 20
+    /// 何もないときの文の上
+    static let emptyStateTop: CGFloat = 160
     /// 入力項目の見出しと欄の間
     static let fieldLabel: CGFloat = 6
     /// 入力欄の左右の内側
@@ -21,6 +27,15 @@ enum AppSize {
     static let inputHeight: CGFloat = 48
     /// ナビゲーションの「完了」「保存」の幅
     static let primaryButtonMinWidth: CGFloat = 64
+
+    /// 本棚の本の幅。2冊が画面に収まり、3冊目の端が少し見える大きさにする。
+    static func shelfBookWidth(in shelfWidth: CGFloat) -> CGFloat {
+        let nextBookPeek: CGFloat = 16
+        // 横向きなど幅が広いときに、本が大きくなりすぎないようにする。
+        let maximum: CGFloat = 190
+        let width = (shelfWidth - AppSpacing.screenHorizontal - AppSpacing.shelfBook * 2 - nextBookPeek) / 2
+        return min(max(width, 0), maximum)
+    }
 }
 
 /// 角丸。ボタン、チップ、タブバーは`Capsule`を使う。

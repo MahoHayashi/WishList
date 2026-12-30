@@ -80,7 +80,10 @@ enum AppFont: CaseIterable {
         }
     }
 
-    var font: Font {
-        .custom(face.rawValue, size: size, relativeTo: relativeStyle)
+    var font: Font { font(scale: 1) }
+
+    /// 表紙のように、部品の大きさに合わせて文字も拡大するときに使う。
+    func font(scale: CGFloat) -> Font {
+        .custom(face.rawValue, size: size * scale, relativeTo: relativeStyle)
     }
 }

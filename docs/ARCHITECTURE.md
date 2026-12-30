@@ -311,7 +311,7 @@ spec.mdのカラーパレットをColor AssetsとDesign Tokensに定義する。
 | コンポーネント | 実装案 |
 |---|---|
 | BookCoverView | ZStack、背表紙、装飾、進捗 |
-| BookshelfView | LazyVGrid、2列、セクション |
+| BookshelfView | 横スクロール、LazyHStack、セクション |
 | FloatingTabBar | TabViewの選択状態と連動するカスタム表示。Safe Areaを尊重 |
 | BookPageView | 方眼紙をCanvas等で描画、内容は通常のView |
 | ChapterTabs | WishList/Bingoの付箋、選択状態を明示 |
