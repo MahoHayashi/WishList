@@ -3,9 +3,13 @@ nonisolated struct WishProgress: Equatable, Sendable {
     let completedCount: Int
     let totalCount: Int
 
+    init(completedCount: Int, totalCount: Int) {
+        self.completedCount = completedCount
+        self.totalCount = totalCount
+    }
+
     init(wishes: [Wish]) {
-        completedCount = wishes.count(where: \.isCompleted)
-        totalCount = wishes.count
+        self.init(completedCount: wishes.count(where: \.isCompleted), totalCount: wishes.count)
     }
 
     /// 達成率（0〜1）。Wishが0件のときは0。

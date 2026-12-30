@@ -10,6 +10,10 @@ enum AppShadow: CaseIterable {
     case openBook
     case menu
     case sheet
+    /// セグメントの選択中のつまみ
+    case segmentThumb
+    /// 表紙に貼った写真
+    case photoPrint
 
     /// 位置、CSSでのぼかし、濃さ。`DESIGN.md`の表と同じ値。
     private var values: (x: CGFloat, y: CGFloat, cssBlur: CGFloat, opacity: Double) {
@@ -20,6 +24,8 @@ enum AppShadow: CaseIterable {
         case .openBook: (0, 6, 18, 0.16)
         case .menu: (0, 12, 32, 0.20)
         case .sheet: (0, -8, 28, 0.20)
+        case .segmentThumb: (0, 1, 4, 0.18)
+        case .photoPrint: (0, 1, 4, 0.25)
         }
     }
 

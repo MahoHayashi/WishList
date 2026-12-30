@@ -8,12 +8,19 @@ enum AppSpacing {
     static let cardPadding: CGFloat = 16
     /// カードどうしの間隔
     static let cardGap: CGFloat = 12
+    /// 入力項目の見出しと欄の間
+    static let fieldLabel: CGFloat = 6
+    /// 入力欄の左右の内側
+    static let inputHorizontal: CGFloat = 14
 }
 
 /// 部品の大きさ。
 enum AppSize {
     /// 押せる範囲の最小値。見た目が小さい部品でも、縦横ともこれ以上にする
     static let minimumTapTarget: CGFloat = 44
+    static let inputHeight: CGFloat = 48
+    /// ナビゲーションの「完了」「保存」の幅
+    static let primaryButtonMinWidth: CGFloat = 64
 }
 
 /// 角丸。ボタン、チップ、タブバーは`Capsule`を使う。
@@ -30,4 +37,10 @@ enum AppRadius {
     /// セグメントの内側
     static let segmentThumb: CGFloat = 11
     static let calendarCell: CGFloat = 10
+    /// 本の背表紙側
+    static let bookSpine: CGFloat = 4
+    /// 本の開く側
+    static let bookEdge: CGFloat = 13
+    /// 表紙の白いラベル
+    static let bookLabel: CGFloat = 6
 }

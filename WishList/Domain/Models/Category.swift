@@ -31,15 +31,15 @@ nonisolated struct Category: Identifiable, Equatable, Sendable {
     }
 }
 
-/// 最初から用意するカテゴリ。並びはデザインのチップの順。
+/// 最初から用意するカテゴリ。この並びで画面に出す。
 ///
 /// rawValueは保存に使う。変えると、保存済みのカテゴリが読めなくなる。
 nonisolated enum CategoryPreset: String, CaseIterable, Sendable {
     case travel
     case food
     case hobby
-    case health
     case study
+    case health
     case relationship
     case shopping
     case other
