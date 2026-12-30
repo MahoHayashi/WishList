@@ -88,6 +88,7 @@ WishList/
 │   ├── WishList/
 │   ├── WishEditor/
 │   ├── WishMemory/
+│   ├── Trash/
 │   ├── BingoList/
 │   ├── BingoDetail/
 │   ├── BingoEditor/
@@ -104,6 +105,7 @@ WishList/
 │   ├── BookClient.swift
 │   ├── WishClient.swift
 │   ├── BingoClient.swift
+│   ├── MemoryClient.swift
 │   ├── PhotoClient.swift
 │   ├── AuthClient.swift
 │   └── NotificationClient.swift
@@ -228,6 +230,7 @@ IDはクライアント生成UUIDを基本とし、FirestoreのユーザーIDは
 - 共有本のメンバーはオーナーを含め最大10人。
 - 個人本のSwiftDataモデルは@Relationshipを使わず、bookIDなどのidで結び付ける。WishBookを完全に削除するときの関連データの削除と、Bingo参照のnull化は、保存処理で行い、明示的にテストする。画像ファイルはDBのcascadeでは消えないため別途削除する。
 - SwiftDataのVersionedSchema / SchemaMigrationPlanを初期段階から用意する。保存する形を変えるときは新しい版を足し、前の版からの移行をテストする。
+- 思い出（`WishMemoryRecord`）と写真（`WishPhotoRecord`）は第3版で追加した。写真もコメントもないときは、思い出の行を作らない。
 - 本を作ると、最初から用意する8つのカテゴリを同時に保存する。
 
 ### 日付の扱い
@@ -245,7 +248,7 @@ struct WishClient: Sendable {
 }
 ```
 
-個人本では、達成と取り消しも`completedDate`を変えた`save`で行う。共有本では、達成日・達成者を一つのコマンドにまとめる処理を足す。Homeの進捗は`observeAll`のWishから計算する。個人の本、Wish、カテゴリは1つの`LocalRepository`が保存する。Bookの保存先を識別するLocatorを用い、個人本はLocalRepository、共有本はRemoteRepositoryにルーティングする。ViewModelのinitializerにClientを明示的に注入する。テストではin-memory clientを注入する。Clock、UUID生成、現在日付、通知、写真選択も依存として置換可能にする。
+個人本では、達成と取り消しも`completedDate`を変えた`save`で行う。共有本では、達成日・達成者を一つのコマンドにまとめる処理を足す。Homeの進捗は`observeAll`のWishから計算する。個人の本、Wish、カテゴリ、思い出は1つの`LocalRepository`が保存し、写真のファイルは`PhotoStore`が受け持つ。削除は、データベースから外した後にファイルを消す。Bookの保存先を識別するLocatorを用い、個人本はLocalRepository、共有本はRemoteRepositoryにルーティングする。ViewModelのinitializerにClientを明示的に注入する。テストではin-memory clientを注入する。Clock、UUID生成、現在日付、通知、写真選択も依存として置換可能にする。
 
 ## 8. Firestore設計（共有フェーズ）
 
@@ -299,10 +302,10 @@ Foundation.Calendarで月初・月末・曜日配置を算出し、SwiftUI LazyV
 
 PhotosPickerでユーザー選択画像を取得し、ImageIOでダウンサンプリングする。提案初期値は長辺1600px、JPEG品質0.8、一覧用サムネイル長辺320px。画質と容量を実測して調整する。位置情報など不要なEXIFは再エンコード時に除去する。
 
-- 個人本：Application Support内にUUID名で保存。DBには相対パスを保存。キャッシュは再生成可能なものに限定する。
+- 個人本：Application Supportの`Photos`フォルダにUUID名で保存。選んだ時点でファイルに保存し、編集をやめて使わなかった写真は次の起動時に片付ける。DBには相対パスを保存。キャッシュは再生成可能なものに限定する。
 - 共有本：`books/{bookId}/wishes/{wishId}/{photoId}/...` に保存。公開URLをDBに保存せず認証付きSDKで取得する。
 - 写真の登録は予約→アップロード→メタデータ確定の順に行い、5枚制限をサーバーで検証する。失敗・期限切れの予約と孤立ファイルを清掃する。
-- 削除時は参照を外し、ファイル削除を再試行可能にする。代表写真削除時は残りの先頭写真等に切り替える案。
+- 削除時は参照を外し、ファイル削除を再試行可能にする。代表写真を削除したら、残りの先頭の写真に切り替える。
 - NSCache等でサムネイルをキャッシュし、一覧で原寸画像を一括デコードしない。共有画像のキャッシュは退出・ログアウト時に破棄する。
 
 ## 12. UI / Design System
@@ -399,7 +402,7 @@ CIではPRごとにビルド・単体テストを実行し、共有フェーズ�
 | 共有オフライン | 初期は限定的な閲覧、重要操作はオンライン必須の案 |
 | 退出・譲渡・アカウント削除 | 過去投稿の扱いを含め共有版前に確定 |
 | 招待 | 期限・コード長・再利用・取消・名前/ID検索の要否 |
-| Wish達成取り消し | 思い出保持の扱い（再達成日はその日の日付に決定） |
+| Wish達成取り消し | 個人本では思い出を残す案で実装（再達成日はその日の日付に決定） |
 | Bingo | 配置不足時の保存、再成立演出、複数カードUI |
 | バックアップ | エクスポート、端末移行、復元保証の範囲 |
 | 費用 | Firebaseの利用量・料金・リージョンを実装前に確認 |
