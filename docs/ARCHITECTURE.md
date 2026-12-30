@@ -222,7 +222,7 @@ IDはクライアント生成UUIDを基本とし、FirestoreのユーザーIDは
 - WishBook 1:N Wish / Category / BingoCard / Membership。
 - Wish 1:0..1 WishMemory、1:0..5 WishPhoto、1:N PersonalComment（著者ごとに1件）。
 - BingoCardのcellsは最大25件の固定長配列として保持。FREEは中央位置とhasFreeCenterから判定し、wishIDを割り当てない。
-- Wishの`isCompleted`は保存せず、`completedDate`があるかどうかから求める。達成を取り消すと`completedDate`は消える。再達成時に前の日付を戻すかは未決定。
+- Wishの`isCompleted`は保存せず、`completedDate`があるかどうかから求める。達成を取り消すと`completedDate`は消える。再達成時は前の日付を戻さず、その日の日付にする。
 - Categoryの`preset`は最初から用意するカテゴリの種類。独自カテゴリでは空にする。
 - Wishのカテゴリは同じ本に属するもののみ。カテゴリ削除時はOtherへ移動する。
 - 共有本のメンバーはオーナーを含め最大10人。
@@ -399,7 +399,7 @@ CIではPRごとにビルド・単体テストを実行し、共有フェーズ�
 | 共有オフライン | 初期は限定的な閲覧、重要操作はオンライン必須の案 |
 | 退出・譲渡・アカウント削除 | 過去投稿の扱いを含め共有版前に確定 |
 | 招待 | 期限・コード長・再利用・取消・名前/ID検索の要否 |
-| Wish達成取り消し | 思い出保持と再達成日の扱い |
+| Wish達成取り消し | 思い出保持の扱い（再達成日はその日の日付に決定） |
 | Bingo | 配置不足時の保存、再成立演出、複数カードUI |
 | バックアップ | エクスポート、端末移行、復元保証の範囲 |
 | 費用 | Firebaseの利用量・料金・リージョンを実装前に確認 |
