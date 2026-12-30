@@ -284,7 +284,8 @@ struct WishListView: View {
 
     private func wishes(onPage index: Int) -> some View {
         rows(viewModel.pages.indices.contains(index) ? viewModel.pages[index] : [])
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // `minHeight`がないと、多すぎる行に押し広げられた高さを測ってしまい、件数が減らない。
+            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .onGeometryChange(for: Int.self) { [rowHeight, spacing = AppSpacing.wishRow] geometry in
                 Int((geometry.size.height + spacing) / (rowHeight + spacing))
             } action: {
