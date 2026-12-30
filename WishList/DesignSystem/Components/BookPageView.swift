@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// 開いた本。表紙の上に、方眼紙のページを重ねる。
+///
+/// めくっている紙が本の外まで持ち上がるように、中身は切り取らない。
 struct BookPageView<Content: View>: View {
     let theme: BookThemeColor
     @ViewBuilder let content: Content
@@ -8,20 +10,30 @@ struct BookPageView<Content: View>: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { PagePaper() }
-            .clipShape(Self.shape(spine: AppRadius.pageSpine, edge: AppRadius.pageEdge))
+            .background { Color.clear.pagePaper() }
             // 下に重なっているページの端。
             .padding(.trailing, 4)
-            .background(AppColor.track, in: Self.shape(spine: AppRadius.pageSpine, edge: AppRadius.pageEdge + 1))
+            .background(AppColor.track, in: .page(spine: AppRadius.pageSpine, edge: AppRadius.pageEdge + 1))
             .padding(EdgeInsets(top: 5, leading: 8, bottom: 5, trailing: 4))
             .background {
-                Self.shape(spine: AppRadius.openBookSpine, edge: AppRadius.openBookEdge)
+                UnevenRoundedRectangle.page(spine: AppRadius.openBookSpine, edge: AppRadius.openBookEdge)
                     .fill(theme.cover)
                     .appShadow(.openBook)
             }
     }
+}
 
-    private static func shape(spine: CGFloat, edge: CGFloat) -> UnevenRoundedRectangle {
+extension View {
+    /// 方眼紙を敷き、ページの形に切り取る。
+    func pagePaper() -> some View {
+        background { PagePaper() }
+            .clipShape(.page(spine: AppRadius.pageSpine, edge: AppRadius.pageEdge))
+    }
+}
+
+private extension Shape where Self == UnevenRoundedRectangle {
+    /// 左が綴じ目、右が端の、ページの形。
+    static func page(spine: CGFloat, edge: CGFloat) -> UnevenRoundedRectangle {
         UnevenRoundedRectangle(
             topLeadingRadius: spine,
             bottomLeadingRadius: spine,
