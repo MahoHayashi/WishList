@@ -54,6 +54,14 @@ final class WishListUITests: XCTestCase {
         XCTAssertTrue(app.buttons["完了"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["Trip 2027"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["まだ本がありません"].exists)
+
+        // 本を開くとカテゴリが並び、戻ると本棚が出ること。
+        app.buttons["Trip 2027"].tap()
+        XCTAssertTrue(app.staticTexts["まだWishがありません"].waitForExistence(timeout: 5))
+        app.buttons["Travel"].tap()
+        XCTAssertTrue(app.staticTexts["このカテゴリのWishはありません"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["My WishList"].waitForExistence(timeout: 5))
     }
 
     @MainActor
