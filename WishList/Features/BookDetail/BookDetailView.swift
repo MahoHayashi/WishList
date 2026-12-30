@@ -4,6 +4,10 @@ import SwiftUI
 struct BookDetailView: View {
     let book: WishBook
     let dependencies: AppDependencies
+    let moveToTrash: () -> Void
+
+    @State private var isEditing = false
+    @State private var isConfirmingTrash = false
 
     var body: some View {
         BookPageView(theme: book.themeColor) {
@@ -15,7 +19,24 @@ struct BookDetailView: View {
         .navigationTitle(book.title)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(BackButtonWithoutTitle())
+        .fullScreenCover(isPresented: $isEditing) {
+            BookCreationView(editing: book, bookClient: dependencies.bookClient)
+        }
+        .alert("この本をゴミ箱に入れますか？", isPresented: $isConfirmingTrash) {
+            Button("ゴミ箱に入れる", role: .destructive, action: moveToTrash)
+            Button("キャンセル", role: .cancel) {}
+        } message: {
+            Text("\(WishBook.trashRetentionDays)日以内なら、ゴミ箱から元に戻せます。")
+        }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("本を編集", systemImage: "pencil") { isEditing = true }
+                    Button("ゴミ箱に入れる", systemImage: "trash", role: .destructive) { isConfirmingTrash = true }
+                } label: {
+                    Label("本の操作", systemImage: "ellipsis")
+                }
+            }
             ToolbarItem(placement: .principal) {
                 Text(book.title.replacing("\n", with: ""))
                     .font(AppFont.bookNavigationTitle.font)
@@ -50,7 +71,8 @@ private struct BookDetailPreview: View {
             NavigationStack {
                 BookDetailView(
                     book: book,
-                    dependencies: .preview(wishes: wishes, categories: categories, memories: WishMemory.samples(for: wishes))
+                    dependencies: .preview(wishes: wishes, categories: categories, memories: WishMemory.samples(for: wishes)),
+                    moveToTrash: {}
                 )
             }
         }
