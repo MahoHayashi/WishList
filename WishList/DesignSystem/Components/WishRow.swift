@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Wishの一覧の1行。
+/// Wishの一覧の1行。左の丸で達成を切り替え、それより右で編集を開く。
 struct WishRow: View {
     let wish: Wish
     /// `nil`はカテゴリ未選択。
     let category: Category?
+    let toggleCompletion: () -> Void
+    let edit: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -12,6 +14,23 @@ struct WishRow: View {
         HStack(spacing: 0) {
             checkmark
                 .frame(width: 48)
+                .frame(maxHeight: .infinity)
+                .onTap(toggleCompletion)
+                .accessibilityLabel("\(wish.title)の達成")
+                .accessibilityValue(wish.isCompleted ? "達成済み" : "未達成")
+            detail
+                .frame(maxHeight: .infinity)
+                .onTap(edit)
+                .accessibilityLabel(wish.title)
+                .accessibilityValue(spokenDetail)
+                .accessibilityHint("編集します")
+        }
+        .background(wish.isCompleted ? AppColor.surfaceTint : AppColor.surface, in: .rect(cornerRadius: AppRadius.wishRow))
+        .overlay { RoundedRectangle(cornerRadius: AppRadius.wishRow).strokeBorder(AppColor.line) }
+    }
+
+    private var detail: some View {
+        HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(wish.title)
                     .font(AppFont.itemTitle.font)
@@ -44,12 +63,6 @@ struct WishRow: View {
             }
         }
         .padding(.trailing, 10)
-        .frame(maxHeight: .infinity)
-        .background(wish.isCompleted ? AppColor.surfaceTint : AppColor.surface, in: .rect(cornerRadius: AppRadius.wishRow))
-        .overlay { RoundedRectangle(cornerRadius: AppRadius.wishRow).strokeBorder(AppColor.line) }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(wish.title)
-        .accessibilityValue(spokenDetail)
     }
 
     /// 達成したかどうかの印。
@@ -79,5 +92,18 @@ struct WishRow: View {
         let state = wish.isCompleted ? "達成済み" : "未達成"
         return ([state, category?.displayName].compactMap(\.self) + dates.map { "\($0.label) \($0.date.spokenText)" })
             .joined(separator: "、")
+    }
+}
+
+private extension View {
+    /// 全体を押せるようにする。
+    ///
+    /// `Button`にすると、行の上から始めたスワイプを受け取ってしまい、ページをめくれなくなる。
+    func onTap(_ action: @escaping () -> Void) -> some View {
+        contentShape(.rect)
+            .onTapGesture(perform: action)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, action)
     }
 }

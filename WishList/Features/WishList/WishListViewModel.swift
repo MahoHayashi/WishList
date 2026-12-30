@@ -18,6 +18,8 @@ final class WishListViewModel {
     private(set) var selectedCategoryID: UUID?
     /// 値を変えると、画面が購読をやり直す。
     private(set) var attempt = 0
+    /// 達成の切り替えに失敗したときのメッセージ。画面が閉じると`nil`に戻す。
+    var completionErrorMessage: String?
 
     private var wishes: [Wish]?
     private var hasCategories = false
@@ -28,8 +30,20 @@ final class WishListViewModel {
     private let bookID: UUID
     private let wishClient: WishClient
     private let categoryClient: CategoryClient
+    private let timeZone: TimeZone
+    private let now: () -> Date
+    /// 達成を保存している途中のWish。
+    private var savingWishIDs: Set<UUID> = []
 
-    init(bookID: UUID, wishClient: WishClient, categoryClient: CategoryClient) {
+    init(
+        bookID: UUID,
+        wishClient: WishClient,
+        categoryClient: CategoryClient,
+        timeZone: TimeZone = .current,
+        now: @escaping () -> Date = { .now }
+    ) {
+        self.timeZone = timeZone
+        self.now = now
         self.bookID = bookID
         self.wishClient = wishClient
         self.categoryClient = categoryClient
@@ -93,6 +107,23 @@ final class WishListViewModel {
         if selectedCategoryID != nil, wish.categoryID != selectedCategoryID { select(categoryID: nil) }
         if let page = pages.firstIndex(where: { $0.contains(wish) }) { goToPage(page) }
         self.wishToReveal = nil
+    }
+
+    /// 未達成なら今日の日付で達成にし、達成済みなら未達成に戻す。
+    func toggleCompletion(wishID: UUID) async {
+        // 保存が終わる前に続けて押されても、古い状態で上書きしない。
+        guard !savingWishIDs.contains(wishID), var wish = wishes?.first(where: { $0.id == wishID }) else { return }
+        savingWishIDs.insert(wishID)
+        defer { savingWishIDs.remove(wishID) }
+
+        let date = now()
+        wish.completedDate = wish.isCompleted ? nil : LocalDate(date, in: timeZone)
+        wish.updatedAt = date
+        do {
+            try await wishClient.save(wish)
+        } catch {
+            completionErrorMessage = error.localizedDescription
+        }
     }
 
     // MARK: - 購読
