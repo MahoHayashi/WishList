@@ -8,6 +8,12 @@ enum AppSpacing {
     static let cardPadding: CGFloat = 16
     /// カードどうしの間隔
     static let cardGap: CGFloat = 12
+    /// 画面の中のまとまりどうしの間隔
+    static let section: CGFloat = 24
+    /// 本棚の段の間隔
+    static let shelfRow: CGFloat = 24
+    /// 何もないときの文の上
+    static let emptyStateTop: CGFloat = 160
     /// 入力項目の見出しと欄の間
     static let fieldLabel: CGFloat = 6
     /// 入力欄の左右の内側
