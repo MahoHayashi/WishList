@@ -1,0 +1,191 @@
+import SwiftUI
+
+/// 本棚に並べる本の表紙（146×188）。
+struct BookCoverView: View {
+    let title: String
+    let theme: BookThemeColor
+    let decoration: BookDecoration
+    let period: BookPeriod?
+    let progress: WishProgress
+
+    static let size = CGSize(width: 146, height: 188)
+
+    var body: some View {
+        BookCoverBase(theme: theme, spineWidth: 14)
+            .overlay(alignment: .topLeading) { CoverDecorationView(decoration: decoration) }
+            .overlay(alignment: .bottom) {
+                label
+                    .padding(EdgeInsets(top: 0, leading: 22, bottom: 9, trailing: 8))
+            }
+            .frame(width: Self.size.width, height: Self.size.height)
+            // 文字がラベルからあふれないよう、標準より大きくしない。内容は読み上げでも分かる。
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityValue("\(period.displayText)、\(progress.totalCount)個中\(progress.completedCount)個達成")
+    }
+
+    private var label: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(AppFont.coverTitle.font)
+                .foregroundStyle(AppColor.textStrong)
+                .lineLimit(2)
+            Text(period.displayText)
+                .font(AppFont.coverPeriod.font)
+                .foregroundStyle(AppColor.textSub)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            DashedLine()
+            Text("\(progress.completedCount) / \(progress.totalCount) Wishes")
+                .font(AppFont.tag.font)
+                .foregroundStyle(AppColor.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.vertical, 2)
+            ProgressBar(fraction: progress.fraction, color: theme.cover)
+        }
+        .padding(EdgeInsets(top: 6, leading: 9, bottom: 9, trailing: 9))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 100)
+        .background(AppColor.surface, in: .rect(cornerRadius: AppRadius.bookLabel))
+    }
+}
+
+/// 本を作る画面に出す表紙の見本（120×152）。期間と進捗は出さない。
+struct BookCoverPreview: View {
+    let title: String
+    let theme: BookThemeColor
+    let decoration: BookDecoration
+
+    private static let decorationScale = 0.82
+
+    var body: some View {
+        BookCoverBase(theme: theme, spineWidth: 12)
+            .overlay(alignment: .topLeading) {
+                CoverDecorationView(decoration: decoration)
+                    .scaleEffect(Self.decorationScale, anchor: .topLeading)
+            }
+            .overlay(alignment: .bottom) {
+                Text(title.isEmpty ? "タイトル" : title)
+                    .font(AppFont.coverPreviewTitle.font)
+                    .foregroundStyle(AppColor.textStrong)
+                    .lineLimit(3)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+                    .background(AppColor.surface, in: .rect(cornerRadius: AppRadius.bookLabel))
+                    .padding(EdgeInsets(top: 0, leading: 19, bottom: 9, trailing: 7))
+            }
+            .frame(width: 120, height: 152)
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("表紙プレビュー")
+    }
+}
+
+/// 表紙の色と背表紙。
+private struct BookCoverBase: View {
+    let theme: BookThemeColor
+    let spineWidth: CGFloat
+
+    var body: some View {
+        let shape = UnevenRoundedRectangle(
+            topLeadingRadius: AppRadius.bookSpine,
+            bottomLeadingRadius: AppRadius.bookSpine,
+            bottomTrailingRadius: AppRadius.bookEdge,
+            topTrailingRadius: AppRadius.bookEdge
+        )
+        shape
+            // 右と下の縁を少し暗くして、厚みを出す。
+            .fill(theme.cover.shadow(.inner(color: AppColor.shadow.opacity(0.1), radius: 0, x: -1, y: -2)))
+            .overlay(alignment: .leading) {
+                theme.spine
+                    .frame(width: spineWidth)
+                    .overlay(alignment: .trailing) {
+                        AppColor.surface.opacity(0.35)
+                            .frame(width: 1)
+                            .offset(x: 1)
+                    }
+            }
+            .clipShape(shape)
+            // まとめてから影を付ける。まとめないと、背表紙にも影が付く。
+            .compositingGroup()
+            .appShadow(.book)
+    }
+}
+
+/// 進捗バー。割合は近くの文字で伝えるため、読み上げない。
+struct ProgressBar: View {
+    let fraction: Double
+    let color: Color
+
+    var body: some View {
+        Capsule()
+            .fill(AppColor.track)
+            .overlay {
+                GeometryReader { geometry in
+                    Capsule()
+                        .fill(color)
+                        .frame(width: geometry.size.width * min(max(fraction, 0), 1))
+                }
+            }
+            .clipShape(.capsule)
+            .frame(height: 5)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct DashedLine: View {
+    var body: some View {
+        Path { path in
+            path.move(to: CGPoint(x: 0, y: 0.5))
+            path.addLine(to: CGPoint(x: 1000, y: 0.5))
+        }
+        .stroke(Color(.Palette.Illustration.dashedLine), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+        .frame(height: 1)
+        .clipped()
+    }
+}
+
+#if DEBUG
+/// 6種類の飾りと色の一覧。プレビュー用。
+struct BookCoverCatalog: View {
+    private var samples: [(title: String, theme: BookThemeColor, decoration: BookDecoration, completed: Int, total: Int)] {
+        [
+            ("2027年に\n叶えたいこと", .dustyPink, .photoAndFlower, 25, 100),
+            ("夏休みにしたい\n30のこと", .sage, .bouquet, 30, 30),
+            ("ふたりで叶える\n50のこと", .blue, .photo, 18, 50),
+            ("大学卒業までに\nやりたいこと", .camel, .garland, 12, 40),
+            ("とても長いタイトルを付けたときに二行で収まるか", .lavender, .flower, 0, 0),
+            ("旅", .beige, .plain, 1234, 5678),
+        ]
+    }
+    private var period: BookPeriod? {
+        guard let start = YearMonth(year: 2026, month: 4), let end = YearMonth(year: 2027, month: 3) else { return nil }
+        return try? BookPeriod(start: start, end: end)
+    }
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(), GridItem()], spacing: 24) {
+            ForEach(samples, id: \.title) { sample in
+                BookCoverView(
+                    title: sample.title,
+                    theme: sample.theme,
+                    decoration: sample.decoration,
+                    period: sample.theme == .blue ? nil : period,
+                    progress: WishProgress(completedCount: sample.completed, totalCount: sample.total)
+                )
+            }
+            BookCoverPreview(title: "2027年に叶えたいこと", theme: .dustyPink, decoration: .photoAndFlower)
+            BookCoverPreview(title: "", theme: .camel, decoration: .garland)
+        }
+        .padding()
+        .background(AppColor.background)
+    }
+}
+
+#Preview {
+    ScrollView { BookCoverCatalog() }
+}
+#endif
