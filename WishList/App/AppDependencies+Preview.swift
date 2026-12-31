@@ -14,7 +14,8 @@ nonisolated extension AppDependencies {
             wishClient: .preview(wishes),
             categoryClient: .preview(categories),
             memoryClient: .preview(memories),
-            photoClient: .preview
+            photoClient: .preview,
+            calendarFilterClient: .preview
         )
     }
 }

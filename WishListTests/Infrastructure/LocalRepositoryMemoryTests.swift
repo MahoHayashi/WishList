@@ -11,7 +11,8 @@ struct LocalRepositoryMemoryTests {
     private func makeDependencies(at location: LocalStore.Location = .inMemory) async throws -> AppDependencies {
         AppDependencies(
             repository: await .make(container: try LocalStore.makeContainer(at: location)),
-            photoStore: photoStore
+            photoStore: photoStore,
+            calendarFilterClient: .preview
         )
     }
 

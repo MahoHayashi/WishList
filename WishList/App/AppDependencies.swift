@@ -8,6 +8,7 @@ nonisolated struct AppDependencies: Sendable {
     let categoryClient: CategoryClient
     let memoryClient: MemoryClient
     let photoClient: PhotoClient
+    let calendarFilterClient: CalendarFilterClient
 
     /// 本番用。データベースを開くのに時間がかかることがあるため、メインの外で行う。
     @concurrent
@@ -18,7 +19,11 @@ nonisolated struct AppDependencies: Sendable {
             let photoStore = try makePhotoStore()
             // 追加の途中で閉じられた写真などを片付ける。画面を出す前なので、使っている写真は消えない。
             await photoStore.removeFiles(except: try await repository.allPhotos())
-            return AppDependencies(repository: repository, photoStore: photoStore)
+            return AppDependencies(
+                repository: repository,
+                photoStore: photoStore,
+                calendarFilterClient: calendarFilterClient
+            )
         } catch {
             Logger(subsystem: "app.hayashi.mapoko.WishList", category: "AppDependencies")
                 .error("データベースを開けない: \(error)")
@@ -36,6 +41,14 @@ nonisolated struct AppDependencies: Sendable {
         return try .standard()
     }
 
+    private static var calendarFilterClient: CalendarFilterClient {
+        #if DEBUG
+        // 前のテストの絞り込みが残らないようにする。
+        if case .inMemory = storeLocation { return .preview }
+        #endif
+        return .local()
+    }
+
     private static var storeLocation: LocalStore.Location {
         #if DEBUG
         // UIテストが、端末に残っている本に左右されないようにする。
@@ -46,13 +59,14 @@ nonisolated struct AppDependencies: Sendable {
 }
 
 nonisolated extension AppDependencies {
-    init(repository: LocalRepository, photoStore: PhotoStore) {
+    init(repository: LocalRepository, photoStore: PhotoStore, calendarFilterClient: CalendarFilterClient) {
         self.init(
             bookClient: .local(repository, photoStore: photoStore),
             wishClient: .local(repository, photoStore: photoStore),
             categoryClient: .local(repository),
             memoryClient: .local(repository, photoStore: photoStore),
-            photoClient: .local(photoStore)
+            photoClient: .local(photoStore),
+            calendarFilterClient: calendarFilterClient
         )
     }
 }

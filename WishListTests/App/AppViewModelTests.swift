@@ -18,7 +18,7 @@ struct AppViewModelTests {
             if callCount <= failures { throw DomainError.storage }
             let container = try LocalStore.makeContainer(at: .inMemory)
             let repository = await LocalRepository.make(container: container)
-            return AppDependencies(repository: repository, photoStore: PhotoStore(folder: .temporaryDirectory))
+            return AppDependencies(repository: repository, photoStore: PhotoStore(folder: .temporaryDirectory), calendarFilterClient: .preview)
         }
     }
 

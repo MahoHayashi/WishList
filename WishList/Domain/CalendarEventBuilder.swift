@@ -2,8 +2,8 @@ import Foundation
 
 /// カレンダーに出す予定。Wishから計算し、保存はしない。
 nonisolated struct CalendarEvent: Identifiable, Equatable, Sendable {
-    /// 一覧に並べる順。
-    enum Kind: Int, CaseIterable, Sendable {
+    /// 一覧に並べる順。名前は絞り込みの保存に使うため、変えない。
+    enum Kind: String, CaseIterable, Sendable {
         case planned
         case due
         case completed
