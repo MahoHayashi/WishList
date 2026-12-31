@@ -11,6 +11,19 @@ final class BingoViewModel {
         case failed(message: String)
     }
 
+    /// 出しているお祝い。`id`は、お祝いのたびに変わる。
+    struct Celebration: Equatable {
+        enum Kind: Equatable {
+            /// 新しいラインがそろった。`lineCount`は、前からそろっていたものも入れた数。
+            case bingo(cardID: UUID, lineCount: Int)
+            /// 本のWishを全部達成した。
+            case allWishes
+        }
+
+        let id: Int
+        let kind: Kind
+    }
+
     /// Bingo、Wish、カテゴリがすべてそろうまでは`loading`。
     private(set) var phase = Phase.loading
     private(set) var categories: [Category] = []
@@ -20,6 +33,8 @@ final class BingoViewModel {
     var errorMessage: String?
     /// この画面で達成にした回数。増えたときに、軽く振動させる。
     private(set) var completionCount = 0
+    /// `nil`は出していない。
+    private(set) var celebration: Celebration?
 
     private var storedCards: [BingoCard]?
     private var storedWishes: [Wish]?
@@ -29,6 +44,7 @@ final class BingoViewModel {
     private var cardToReveal: UUID?
     /// 前の変更を保存している途中か。古い内容で上書きしないよう、終わるまで次を受け付けない。
     private var isSaving = false
+    private var celebrationCount = 0
 
     private let bookID: UUID
     private let bingoClient: BingoClient
@@ -83,6 +99,7 @@ final class BingoViewModel {
     /// 範囲の外を指定しても、最初か最後のページで止まる。
     func goToPage(_ page: Int) {
         requestedPage = max(min(page, cards.count - 1), 0)
+        celebration = nil
     }
 
     /// 作ったBingoのページを開く。
@@ -102,6 +119,7 @@ final class BingoViewModel {
     /// マスにWishを置く。`nil`を渡すと、マスを空ける。
     func place(_ wishID: UUID?, at position: Int, cardID: UUID) async {
         guard var card = cards.first(where: { $0.id == cardID }), card.wishIDs[position] != wishID else { return }
+        let before = result(of: card)
         await change {
             if let wishID {
                 try card.place(wishID, at: position)
@@ -110,17 +128,49 @@ final class BingoViewModel {
             }
             card.updatedAt = now()
             try await bingoClient.save(card)
+            // 達成済みのWishを置いて、そろうこともある。
+            celebrateNewLines(of: card, since: before, wishes: wishes)
         }
     }
 
     /// 未達成なら今日の日付で達成にし、達成済みなら未達成に戻す。
-    func toggleCompletion(wishID: UUID) async {
-        guard var wish = wish(id: wishID) else { return }
+    ///
+    /// `cardID`は、操作したBingo。ラインがそろったかは、このBingoだけで見る。
+    func toggleCompletion(wishID: UUID, cardID: UUID) async {
+        guard var wish = wish(id: wishID), let card = cards.first(where: { $0.id == cardID }) else { return }
+        let before = result(of: card)
         await change {
             wish.toggleCompletion(now: now(), timeZone: timeZone)
             try await wishClient.save(wish)
-            if wish.isCompleted { completionCount += 1 }
+            guard wish.isCompleted else {
+                celebration = nil
+                return
+            }
+            completionCount += 1
+            // 保存した内容はまだ届いていないことがあるので、差し替えて数える。
+            let saved = wishes.map { $0.id == wishID ? wish : $0 }
+            if saved.allSatisfy(\.isCompleted) {
+                celebrate(.allWishes)
+            } else {
+                celebrateNewLines(of: card, since: before, wishes: saved)
+            }
         }
+    }
+
+    private func celebrateNewLines(of card: BingoCard, since before: BingoResult, wishes: [Wish]) {
+        let lines = BingoEngine.evaluate(card, wishes: wishes).lines
+        guard !lines.isSubset(of: before.lines) else { return }
+        celebrate(.bingo(cardID: card.id, lineCount: lines.count))
+    }
+
+    private func celebrate(_ kind: Celebration.Kind) {
+        celebrationCount += 1
+        celebration = Celebration(id: celebrationCount, kind: kind)
+    }
+
+    /// お祝いを片付ける。その間に次のお祝いが出ていたら、新しいほうは残す。
+    func finishCelebration(id: Int) {
+        if celebration?.id == id { celebration = nil }
     }
 
     /// Bingoを削除する。Wishは残る。

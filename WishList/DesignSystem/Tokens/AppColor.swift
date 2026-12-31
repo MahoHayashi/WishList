@@ -46,6 +46,13 @@ enum AppColor {
         Color(.Palette.BingoCell.pink), Color(.Palette.BingoCell.green), Color(.Palette.BingoCell.yellow),
         Color(.Palette.BingoCell.blue), Color(.Palette.BingoCell.purple),
     ]
+    /// 「BINGO!」の6枚の札
+    static let bingoTiles = [
+        Color(.Palette.BingoTile.pink), Color(.Palette.BingoTile.green), Color(.Palette.BingoTile.yellow),
+        Color(.Palette.BingoTile.blue), Color(.Palette.BingoTile.purple), Color(.Palette.BingoTile.pink),
+    ]
+    /// 「2枚目」のテープ
+    static let bingoTape = Color(.Palette.BingoTile.yellow)
     /// 影。濃さは`AppShadow`で決める
     static let shadow = Color(.Palette.shadow)
 }

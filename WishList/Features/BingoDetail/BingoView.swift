@@ -4,6 +4,7 @@ import SwiftUI
 struct BingoView: View {
     private let book: WishBook
     private let dependencies: AppDependencies
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewModel: BingoViewModel
     @State private var isCreating = false
     @State private var openedCell: OpenedCell?
@@ -16,15 +17,18 @@ struct BingoView: View {
         var id: Int { position }
     }
 
-    init(book: WishBook, dependencies: AppDependencies) {
+    /// `cardID`を渡すと、そのBingoのページから始める。
+    init(book: WishBook, cardID: UUID? = nil, dependencies: AppDependencies) {
         self.book = book
         self.dependencies = dependencies
-        _viewModel = State(initialValue: BingoViewModel(
+        let viewModel = BingoViewModel(
             bookID: book.id,
             bingoClient: dependencies.bingoClient,
             wishClient: dependencies.wishClient,
             categoryClient: dependencies.categoryClient
-        ))
+        )
+        if let cardID { viewModel.reveal(cardID: cardID) }
+        _viewModel = State(initialValue: viewModel)
     }
 
     var body: some View {
@@ -51,7 +55,19 @@ struct BingoView: View {
                 }
             }
         }
+        .overlay { ZStack { celebrationBackdrop }.animation(Self.celebrationFade, value: viewModel.celebration) }
+        .overlay(alignment: .bottom) {
+            ZStack { allWishesToast }.animation(Self.celebrationFade, value: viewModel.celebration)
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: viewModel.completionCount)
+        .sensoryFeedback(.success, trigger: viewModel.celebration) { _, celebration in celebration != nil }
+        .task(id: viewModel.celebration) {
+            guard let celebration = viewModel.celebration else { return }
+            AccessibilityNotification.Announcement(spokenMessage(of: celebration)).post()
+            // 途中で次のお祝いに変わったら、片付けは新しいほうに任せる。
+            guard (try? await Task.sleep(for: .seconds(2.6))) != nil else { return }
+            viewModel.finishCelebration(id: celebration.id)
+        }
         .task(id: viewModel.attempt) { await viewModel.observe() }
         .toolbar {
             // まだないときは、ページの中のボタンから作る。
@@ -113,6 +129,47 @@ struct BingoView: View {
         }
     }
 
+    // MARK: - お祝い
+
+    private static let celebrationFade = Animation.easeOut(duration: 0.25)
+
+    /// 花と星を散らす。出ている間にページを押すと、すぐに片付ける。
+    @ViewBuilder
+    private var celebrationBackdrop: some View {
+        if let celebration = viewModel.celebration, case .bingo = celebration.kind {
+            ZStack {
+                Color.clear
+                    .contentShape(.rect)
+                    .onTapGesture { viewModel.finishCelebration(id: celebration.id) }
+                    .accessibilityHidden(true)
+                if !reduceMotion { BingoConfetti().allowsHitTesting(false) }
+            }
+            .id(celebration.id)
+            .transition(.opacity)
+        }
+    }
+
+    @ViewBuilder
+    private var allWishesToast: some View {
+        if let celebration = viewModel.celebration, celebration.kind == .allWishes {
+            CelebrationToast(message: CelebrationToast.allWishesMessage)
+                .id(celebration.id)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 16)))
+                .padding(.horizontal, AppSpacing.pageLeading)
+                .padding(.bottom, 64)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func spokenMessage(of celebration: BingoViewModel.Celebration) -> String {
+        switch celebration.kind {
+        case .bingo(_, let lineCount): "ビンゴ！" + BingoCelebration.message(lineCount: lineCount)
+        case .allWishes: CelebrationToast.allWishesMessage
+        }
+    }
+
+    // MARK: - ページ
+
     private var emptyPage: some View {
         GeometryReader { geometry in
             ScrollView {
@@ -134,7 +191,17 @@ struct BingoView: View {
             if viewModel.cards.indices.contains(context.index) {
                 board(viewModel.cards[context.index], isImage: context.isImage)
             }
-            Spacer(minLength: 0)
+            Color.clear
+                // 表を先に広げ、残りをここに割り当てる。
+                .layoutPriority(-1)
+                .overlay {
+                    ZStack {
+                        if !context.isImage { bingoCelebration(onPage: context.index) }
+                    }
+                    .animation(Self.celebrationFade, value: viewModel.celebration)
+                }
+                // 画面が小さくて表の下に入らないときは、表とページ番号に重ねる。
+                .zIndex(1)
             PageFooter(context: context, pageCount: viewModel.cards.count)
         }
         .padding(.leading, AppSpacing.pageLeading)
@@ -142,6 +209,16 @@ struct BingoView: View {
         .padding(.top, 14)
         .padding(.bottom, 8)
         .pagePaper()
+    }
+
+    @ViewBuilder
+    private func bingoCelebration(onPage index: Int) -> some View {
+        if let celebration = viewModel.celebration, case .bingo(let cardID, let lineCount) = celebration.kind,
+           viewModel.cards.indices.contains(index), viewModel.cards[index].id == cardID {
+            BingoCelebration(lineCount: lineCount)
+                .id(celebration.id)
+                .transition(.opacity)
+        }
     }
 
     @ViewBuilder
@@ -175,9 +252,9 @@ struct BingoView: View {
         if let wish = viewModel.wish(id: wishID) {
             Section(wish.title) {
                 if wish.isCompleted {
-                    Button("達成を取り消す", systemImage: "arrow.uturn.backward") { toggle(wishID) }
+                    Button("達成を取り消す", systemImage: "arrow.uturn.backward") { toggle(wishID, on: card) }
                 } else {
-                    Button("達成にする", systemImage: "checkmark") { toggle(wishID) }
+                    Button("達成にする", systemImage: "checkmark") { toggle(wishID, on: card) }
                 }
                 Button("別のWishに変える", systemImage: "arrow.left.arrow.right") {
                     openedCell = OpenedCell(cardID: card.id, position: position)
@@ -189,8 +266,8 @@ struct BingoView: View {
         }
     }
 
-    private func toggle(_ wishID: UUID) {
-        Task { await viewModel.toggleCompletion(wishID: wishID) }
+    private func toggle(_ wishID: UUID, on card: BingoCard) {
+        Task { await viewModel.toggleCompletion(wishID: wishID, cardID: card.id) }
     }
 }
 

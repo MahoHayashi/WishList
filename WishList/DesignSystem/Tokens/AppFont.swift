@@ -26,6 +26,10 @@ enum AppFont: CaseIterable {
     case chapterTab
     /// Bingoのマス。3×3、4×4、5×5の順に小さくする
     case bingoCellLarge, bingoCellMedium, bingoCellSmall
+    /// 「BINGO!」の札
+    case bingoTile
+    /// Bingoの一覧のカードに書く本の名前
+    case bingoCardTitle
     /// 入力した文字
     case input
     /// 選んだ値（開始・終了の年月）
@@ -52,7 +56,7 @@ enum AppFont: CaseIterable {
 
     var face: Face {
         switch self {
-        case .screenTitle, .chapterTitle, .sheetTitle, .sectionTitle, .bookNavigationTitle, .coverTitle, .coverPreviewTitle, .pageNumber, .chapterTab: .klee
+        case .screenTitle, .chapterTitle, .sheetTitle, .sectionTitle, .bookNavigationTitle, .coverTitle, .coverPreviewTitle, .pageNumber, .chapterTab, .bingoTile, .bingoCardTitle: .klee
         case .input, .caption, .coverPeriod: .zenMaru
         case .formSheetTitle, .fieldValue, .button, .itemTitle, .chip, .tag, .bingoCellLarge, .bingoCellMedium, .bingoCellSmall: .zenMaruBold
         }
@@ -60,6 +64,7 @@ enum AppFont: CaseIterable {
 
     var size: CGFloat {
         switch self {
+        case .bingoTile: 30
         case .screenTitle: 27
         case .chapterTitle: 24
         case .sheetTitle, .formSheetTitle: 19
@@ -67,7 +72,7 @@ enum AppFont: CaseIterable {
         case .bookNavigationTitle: 17
         case .input, .fieldValue: 16
         case .button, .chapterTab: 15
-        case .itemTitle, .pageNumber: 14
+        case .itemTitle, .pageNumber, .bingoCardTitle: 14
         case .coverTitle, .chip, .bingoCellLarge: 13
         case .caption: 12
         case .tag, .coverPreviewTitle, .bingoCellMedium: 11
@@ -78,12 +83,12 @@ enum AppFont: CaseIterable {
     /// 文字サイズ設定を変えたときに、どの標準スタイルと同じ割合で変えるか。
     private var relativeStyle: Font.TextStyle {
         switch self {
-        case .screenTitle: .title
+        case .screenTitle, .bingoTile: .title
         case .chapterTitle: .title2
         case .sheetTitle, .formSheetTitle, .sectionTitle: .title3
         case .bookNavigationTitle: .headline
         case .input, .fieldValue: .body
-        case .button, .itemTitle, .pageNumber, .chapterTab: .subheadline
+        case .button, .itemTitle, .pageNumber, .chapterTab, .bingoCardTitle: .subheadline
         case .coverTitle, .chip, .bingoCellLarge: .footnote
         case .caption: .caption
         case .tag, .coverPeriod, .coverPreviewTitle, .bingoCellMedium, .bingoCellSmall: .caption2

@@ -26,6 +26,14 @@ enum AppSpacing {
     /// Bingoのマスの間隔。3×3と、それより細かいとき
     static let bingoCell: CGFloat = 9
     static let bingoCellDense: CGFloat = 6
+    /// Bingoの一覧の、小さな表のマスの間隔。3×3と、それより細かいとき
+    static let bingoMiniCell: CGFloat = 6
+    static let bingoMiniCellDense: CGFloat = 4
+    /// Bingoの一覧のカードの間隔
+    static let bingoCardColumn: CGFloat = 14
+    static let bingoCardRow: CGFloat = 20
+    /// 「BINGO!」の札の間隔
+    static let bingoTile: CGFloat = 5
     /// 開いた本の上から、最初の付箋まで
     static let chapterTabTop: CGFloat = 26
     /// 入力項目どうしの間隔
@@ -59,6 +67,15 @@ enum AppSize {
     /// Bingoの達成したマスのチェック。3×3と、それより細かいとき
     static let bingoCheck: CGFloat = 20
     static let bingoCheckDense: CGFloat = 15
+    /// Bingoの一覧の、小さな表のチェック
+    static let bingoMiniCheck: CGFloat = 20
+    static let bingoMiniCheckDense: CGFloat = 12
+    /// 「BINGO!」の札
+    static let bingoTile = CGSize(width: 41, height: 46)
+    /// Bingoの一覧のカードに付ける、本の色の印
+    static let bookMark = CGSize(width: 12, height: 16)
+    /// 全部のマスを達成したカードの花
+    static let bingoCompleteFlower: CGFloat = 34
     /// Bingoの表の上の「2ライン達成」の行
     static let bingoLineCountHeight: CGFloat = 30
     /// 未作成の画面に置くBingoの絵
@@ -87,6 +104,9 @@ enum AppRadius {
     static let segmentTrack: CGFloat = 14
     static let input: CGFloat = 13
     static let bingoCell: CGFloat = 12
+    /// Bingoの一覧の、小さな表のマス。3×3と、それより細かいとき
+    static let bingoMiniCell: CGFloat = 9
+    static let bingoMiniCellDense: CGFloat = 6
     static let chapterTab: CGFloat = 6
     /// セグメントの内側
     static let segmentThumb: CGFloat = 11
