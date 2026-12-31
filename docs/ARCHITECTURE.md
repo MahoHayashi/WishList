@@ -28,7 +28,7 @@
 | 共有DB | Cloud Firestore | リアルタイム更新、キャッシュ |
 | 写真 | PhotosUI / ImageIO / FileManager / Cloud Storage for Firebase | 選択、縮小、ローカル保存、共有写真 |
 | バックエンド | Cloud Functions for Firebase（TypeScript） | 招待・権限変更・削除・通知など信頼境界の処理 |
-| 定期処理 | Cloud Scheduler + Cloud Functions | 期限切れ招待・30日後削除 |
+| 定期処理 | Cloud Scheduler + Cloud Functions | 期限切れ招待の削除 |
 | 通知 | UserNotifications / FCM / APNs | ローカル・共有通知 |
 | Calendar | Foundation Calendar + SwiftUI | 写真付き月間カレンダーの独自UI |
 | 画像共有 | ImageRenderer / ShareLink | 本・Bingoの画像生成と共有 |
@@ -68,7 +68,7 @@ flowchart TD
 | 共有本・Wish | Firestore | SDKキャッシュを利用。SwiftDataへの二重書き込みは初期版で行わない |
 | 個人写真 | Application Support配下のファイル | DBには相対パス・メタデータのみ |
 | 共有写真 | Firebase Storage | Firestoreにオブジェクト参照を保持 |
-| 表示設定 | UserDefaultsまたはユーザー別設定DB。UserDefaultsの使用は`Resources/PrivacyInfo.xcprivacy`で申告する | 共有本のアーカイブは他メンバーに影響させない |
+| 表示設定 | UserDefaultsまたはユーザー別設定DB。UserDefaultsの使用は`Resources/PrivacyInfo.xcprivacy`で申告する | 共有本の並び順などは他メンバーに影響させない |
 | Bingo達成・Calendarイベント | Wishから導出 | 独立した編集可能な状態として保存しない |
 
 ## 4. ディレクトリ構成
@@ -88,7 +88,6 @@ WishList/
 │   ├── WishList/
 │   ├── WishEditor/
 │   ├── WishMemory/
-│   ├── Trash/
 │   ├── BingoList/
 │   ├── BingoDetail/
 │   ├── BingoEditor/
@@ -207,9 +206,9 @@ IDはクライアント生成UUIDを基本とし、FirestoreのユーザーIDは
 | モデル | 主要フィールド |
 |---|---|
 | User | id, displayName, avatarRef, profileColor |
-| WishBook | id, title, type, ownerID, themeColor, decoration, coverPhotoRef, startMonth, endMonth, createdAt, updatedAt, deletedAt |
+| WishBook | id, title, type, ownerID, themeColor, decoration, coverPhotoRef, startMonth, endMonth, createdAt, updatedAt |
 | Membership | bookID, userID, role, status, joinedAt |
-| UserBookPreference | bookID, userID, archivedAt, lastOpenedAt, sortIndex |
+| UserBookPreference | bookID, userID, lastOpenedAt, sortIndex |
 | Wish | id, bookID, title, categoryID, plannedDate, dueDate, isCompleted, completedDate, createdBy, sortIndex, createdAt, updatedAt |
 | WishMemory | wishID, commonComment, achieverIDs, representativePhotoID |
 | WishPhoto | id, wishID, storageRef, thumbnailRef, sortIndex |
@@ -340,12 +339,10 @@ Firestore Rules / Storage Rulesはデフォルト拒否とする。認証済み�
 
 App Checkを共有版で導入する候補とし、認可の代替にはしない。ログには招待トークン・コメント・写真URLなどを出力しない。アカウント削除はアプリ内導線を設け、Apple認証の取り消し、所有本・共有投稿の扱いをリリース前に決定する。退出後に他者が既に保存した画像まで回収できる保証はしない。
 
-## 14. 削除・アーカイブ・バックアップ
+## 14. 削除・バックアップ
 
-- アーカイブはユーザー別設定。共有本そのものの状態は変更しない。
-- 本の削除はdeletedAtを設定して30日間保持。共有側はサーバー時刻を基準とし、オーナーのみ復元可能。期限到来後は復元不可。
-- ローカル本は起動・フォアグラウンド復帰時に期限切れを清掃する。アプリ未起動中に厳密な時刻で物理削除することは保証しない。
-- 共有本は定期Functionで期限切れを検出し、サブコレクション・写真・招待・所属インデックスを再試行可能なジョブで削除する。Firestoreの親ドキュメント削除だけでは子は削除されない。
+- 本の削除は、確認の後に、関連するデータと写真ごとすぐに完全に削除する。`WishBookRecord`の`deletedAt`は以前のゴミ箱で使っていた項目で、保存する形を変えないために残しているが、読み書きしない。共有本の削除はオーナーだけができる。
+- 共有本はFunctionで、サブコレクション・写真・招待・所属インデックスを再試行可能なジョブで削除する。Firestoreの親ドキュメント削除だけでは子は削除されない。
 - Wish単体は確認後に復元不可。ローカルDB更新と関連参照解除を一括処理し、ファイル清掃を行う。共有側は論理的に即時非表示とし物理削除完了まで追跡する。
 - 個人本の端末紛失・アンインストール時の復元は初期版では保証しない。OSバックアップと独自エクスポート・移行の方針は別途決定する。
 
@@ -371,7 +368,7 @@ WidgetKitにはApp Group内の最小限の読み取り専用スナップショ�
 |---|---|
 | Domain unit | Bingo全サイズ・FREE・空欄・重複・複数ライン・取り消し、日付・閏年・月境界、進捗0件 |
 | ViewModel | Swift TestingとモックClientで追加・達成・失敗・再試行・購読解除・画面遷移 |
-| Persistence | in-memory SwiftData、再起動、関連削除、スキーマ移行、30日境界 |
+| Persistence | in-memory SwiftData、再起動、関連削除、スキーマ移行 |
 | Firebase integration | Emulatorで招待同時参加、10人上限、非メンバー拒否、オーナー限定操作、他人コメント編集拒否 |
 | Photo | 大画像、5枚上限、アップロード失敗、代表写真削除、孤立ファイル清掃 |
 | UI | 本作成→Wish追加→達成→Bingo/Calendar反映、タブ・付箋、Dynamic Type、VoiceOver |
@@ -383,7 +380,7 @@ CIではPRごとにビルド・単体テストを実行し、共有フェーズ�
 | Phase | 実装内容 | 完了条件 |
 |---|---|---|
 | 0 基盤 | Xcode、MVVM、Domain、Client、SwiftData、DesignSystem、CI | テスト可能な構造で本を永続化できる |
-| 1 個人本 | Home、作成、Wish CRUD、カテゴリ、達成、写真、ページ、ゴミ箱 | オフラインで一冊の本を作り思い出を残せる |
+| 1 個人本 | Home、作成、Wish CRUD、カテゴリ、達成、写真、ページ、本の削除 | オフラインで一冊の本を作り思い出を残せる |
 | 2 Bingo/Calendar | BingoEngine、作成・詳細・横断一覧、CalendarEventBuilder、フィルター | 3タブが実データで整合する |
 | 3 共有 | Firebase、認証、招待、Rules、同期、写真、権限・退出・削除 | 非メンバー拒否と複数端末同期を検証済み |
 | 4 拡張 | Memories、Summary、検索強化、通知、画像共有、Widget等 | 機能単位で段階的に配布 |
