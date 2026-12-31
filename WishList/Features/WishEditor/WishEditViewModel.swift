@@ -65,8 +65,8 @@ final class WishEditViewModel {
         categoryID = categoryID == id ? nil : id
     }
 
-    /// コメントは叶えたときの気持ちを書く欄なので、達成する前は出さない。達成を取り消しても、書いてあれば残す。
-    var showsComment: Bool { completedDate != nil || !originalMemory.comment.isEmpty }
+    /// 写真とコメントの欄は、達成済みのWishにだけ出す。達成を取り消すと隠れるが、残した内容は消えない。
+    var showsMemory: Bool { completedDate != nil }
 
     // MARK: - 写真
 

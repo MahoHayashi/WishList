@@ -181,13 +181,21 @@ struct WishEditViewModelTests {
         #expect(viewModel.errorMessage == ValidationError.tooManyPhotos.message)
     }
 
-    @Test func コメントの欄は達成済みか書いてあるときだけ出す() throws {
+    @Test func 写真とコメントの欄は達成済みのときだけ出し隠れていても消さない() async throws {
         var wish = try makeWish()
-        #expect(makeViewModel(wish).showsComment)
+        #expect(makeViewModel(wish).showsMemory)
+
         wish.completedDate = nil
-        #expect(!makeViewModel(wish).showsComment)
         var memory = WishMemory(for: wish)
         memory.comment = "きれいだった"
-        #expect(makeViewModel(wish, memory: memory).showsComment)
+        try memory.add(.sample())
+        let viewModel = makeViewModel(
+            wish,
+            memory: memory,
+            memoryClient: MemoryClient(observe: { _ in AsyncThrowingStream { $0.finish() } }, save: { _ in Issue.record("保存してはいけない") })
+        )
+        #expect(!viewModel.showsMemory)
+        #expect(await viewModel.save())
+        #expect(viewModel.memory == memory)
     }
 }

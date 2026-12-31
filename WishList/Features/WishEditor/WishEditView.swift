@@ -29,7 +29,7 @@ struct WishEditView: View {
                 close: { dismiss() },
                 submit: { run(viewModel.save) }
             ),
-            height: viewModel.showsComment ? 860 : 740,
+            height: viewModel.showsMemory ? 860 : 610,
             isSaving: viewModel.isSaving,
             errorTitle: viewModel.errorTitle,
             errorMessage: $viewModel.errorMessage
@@ -57,8 +57,8 @@ struct WishEditView: View {
                 }
             }
             WishDatePicker(kind: $viewModel.dateKind, date: $viewModel.date)
-            WishPhotosEditor(viewModel: viewModel, photoClient: photoClient)
-            if viewModel.showsComment {
+            if viewModel.showsMemory {
+                WishPhotosEditor(viewModel: viewModel, photoClient: photoClient)
                 LabeledTextField(
                     title: "コメント",
                     placeholder: "例：朝早く行ったら空いていて、きれいだった",
