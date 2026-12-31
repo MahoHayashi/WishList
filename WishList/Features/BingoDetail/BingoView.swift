@@ -157,6 +157,8 @@ struct BingoView: View {
             .font(AppFont.itemTitle.font)
             .foregroundStyle(result.lines.isEmpty ? AppColor.textSub : AppColor.accentText)
             .frame(minHeight: AppSize.bingoLineCountHeight, alignment: .leading)
+            .padding(.top, AppSpacing.cardGap)
+            .padding(.bottom, AppSpacing.formInner)
         BingoGrid(
             card: card,
             result: result,
