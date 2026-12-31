@@ -262,7 +262,37 @@ final class WishListUITests: XCTestCase {
         app.buttons["Seaの達成"].tap()
         app.buttons["Bingoの章"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["9マス中1マス達成"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["1行1列、Sea、達成済み"].firstMatch.exists)
+
+        // マスのメニューから取り消し、外せること。
+        app.buttons["1行1列、Sea、達成済み"].tap()
+        XCTAssertTrue(app.buttons["達成を取り消す"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["思い出を見る"].exists)
+        app.buttons["達成を取り消す"].tap()
+        XCTAssertTrue(app.buttons["1行1列、Sea"].waitForExistence(timeout: 5))
+        app.buttons["1行1列、Sea"].tap()
+        XCTAssertTrue(app.buttons["達成にする"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Wishを編集"].exists)
+        app.buttons["マスから外す"].tap()
+        XCTAssertTrue(app.buttons["1行1列、空きマス"].waitForExistence(timeout: 5))
+
+        // 2枚目を作るとそのページが開き、マスの上からスワイプしても戻れること。
+        app.buttons["Bingoを追加"].tap()
+        XCTAssertTrue(app.buttons["ランダム配置"].waitForExistence(timeout: 5))
+        app.buttons["ランダム配置"].tap()
+        app.buttons["完了"].tap()
+        let secondPage = app.descendants(matching: .any)["2ページ中2ページ目"].firstMatch
+        XCTAssertTrue(secondPage.waitForExistence(timeout: 5))
+        let sea = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Sea'")).firstMatch
+        XCTAssertTrue(sea.waitForExistence(timeout: 5))
+        let start = sea.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 260, dy: 0)))
+        XCTAssertTrue(app.descendants(matching: .any)["2ページ中1ページ目"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["別のWishに変える"].exists)
+
+        app.buttons["このBingoの操作"].tap()
+        app.buttons["Bingoを削除"].tap()
+        app.alerts.buttons["削除"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["1ページ中1ページ目"].firstMatch.waitForExistence(timeout: 5))
     }
 
     @MainActor

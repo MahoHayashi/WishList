@@ -42,6 +42,12 @@ nonisolated struct Wish: Identifiable, Equatable, Sendable {
         self.updatedAt = updatedAt
     }
 
+    /// 未達成なら`now`の日付で達成にし、達成済みなら未達成に戻す。
+    mutating func toggleCompletion(now: Date, timeZone: TimeZone) {
+        completedDate = isCompleted ? nil : LocalDate(now, in: timeZone)
+        updatedAt = now
+    }
+
     mutating func rename(to newTitle: String) throws(DomainError) {
         title = try newTitle.trimmedOrThrow(.emptyWishTitle)
     }

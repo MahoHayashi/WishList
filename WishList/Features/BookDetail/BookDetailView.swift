@@ -28,7 +28,14 @@ struct BookDetailView: View {
         HStack(alignment: .top, spacing: 0) {
             BookPageView(theme: book.themeColor) {
                 switch chapter {
-                case .wishList: WishListView(book: book, viewModel: wishListViewModel, dependencies: dependencies)
+                case .wishList:
+                    WishListView(
+                        book: book,
+                        viewModel: wishListViewModel,
+                        dependencies: dependencies,
+                        editBook: { isEditing = true },
+                        trashBook: { isConfirmingTrash = true }
+                    )
                 case .bingo: BingoView(book: book, dependencies: dependencies)
                 }
             }
@@ -52,14 +59,6 @@ struct BookDetailView: View {
             Text("\(WishBook.trashRetentionDays)日以内なら、ゴミ箱から元に戻せます。")
         }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("本を編集", systemImage: "pencil") { isEditing = true }
-                    Button("ゴミ箱に入れる", systemImage: "trash", role: .destructive) { isConfirmingTrash = true }
-                } label: {
-                    Label("本の操作", systemImage: "ellipsis")
-                }
-            }
             ToolbarItem(placement: .principal) {
                 Text(book.title.replacing("\n", with: ""))
                     .font(AppFont.bookNavigationTitle.font)

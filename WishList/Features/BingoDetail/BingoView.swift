@@ -6,6 +6,15 @@ struct BingoView: View {
     private let dependencies: AppDependencies
     @State private var viewModel: BingoViewModel
     @State private var isCreating = false
+    @State private var openedCell: OpenedCell?
+    @State private var deletingCard: BingoCard?
+
+    /// Wishを選んでいるマス。
+    private struct OpenedCell: Identifiable {
+        let cardID: UUID
+        let position: Int
+        var id: Int { position }
+    }
 
     init(book: WishBook, dependencies: AppDependencies) {
         self.book = book
@@ -28,10 +37,37 @@ struct BingoView: View {
                 ErrorRetryView(message: message, retry: viewModel.retry)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .loaded:
-                page
+                if viewModel.cards.isEmpty {
+                    emptyPage
+                } else {
+                    PageTurnView(
+                        currentPage: viewModel.currentPage,
+                        pageCount: viewModel.cards.count,
+                        goToPage: viewModel.goToPage,
+                        turnsOverButtons: true
+                    ) { context in
+                        sheet(context)
+                    }
+                }
             }
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: viewModel.completionCount)
         .task(id: viewModel.attempt) { await viewModel.observe() }
+        .toolbar {
+            // まだないときは、ページの中のボタンから作る。
+            if let card = viewModel.currentCard {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Bingoを追加", systemImage: "plus") { isCreating = true }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Bingoを削除", systemImage: "trash", role: .destructive) { deletingCard = card }
+                    } label: {
+                        Label("このBingoの操作", systemImage: "ellipsis")
+                    }
+                }
+            }
+        }
         .fullScreenCover(isPresented: $isCreating) {
             BingoEditorView(
                 viewModel: BingoEditorViewModel(
@@ -40,47 +76,121 @@ struct BingoView: View {
                     categories: viewModel.categories,
                     bingoClient: dependencies.bingoClient
                 ),
-                theme: book.themeColor
+                theme: book.themeColor,
+                onSave: viewModel.reveal(cardID:)
             )
+        }
+        .sheet(item: $openedCell) { cell in
+            if let card = viewModel.cards.first(where: { $0.id == cell.cardID }) {
+                BingoWishPicker(
+                    wishes: viewModel.wishes,
+                    categories: viewModel.categories,
+                    card: card,
+                    position: cell.position,
+                    theme: book.themeColor
+                ) { wishID in
+                    Task { await viewModel.place(wishID, at: cell.position, cardID: cell.cardID) }
+                }
+            }
+        }
+        .alert(
+            "このBingoを削除しますか？",
+            isPresented: Binding(get: { deletingCard != nil }, set: { if !$0 { deletingCard = nil } }),
+            presenting: deletingCard
+        ) { card in
+            Button("削除", role: .destructive) { Task { await viewModel.delete(cardID: card.id) } }
+            Button("キャンセル", role: .cancel) {}
+        } message: { _ in
+            Text("元には戻せません。置いてあるWishは消えません。")
+        }
+        .alert(
+            "変更できませんでした",
+            isPresented: Binding(get: { viewModel.errorMessage != nil }, set: { if !$0 { viewModel.errorMessage = nil } })
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(viewModel.errorMessage ?? "")
         }
     }
 
-    private var page: some View {
+    private var emptyPage: some View {
         GeometryReader { geometry in
             ScrollView {
-                Group {
-                    if let card = viewModel.card {
-                        board(card)
-                    } else {
-                        BingoEmptyView { isCreating = true }
-                    }
-                }
-                .padding(.leading, AppSpacing.pageLeading)
-                .padding(.trailing, AppSpacing.pageTrailing)
-                .padding(.top, 14)
-                .padding(.bottom, AppSpacing.cardPadding)
-                .frame(minHeight: geometry.size.height, alignment: .top)
+                BingoEmptyView { isCreating = true }
+                    .padding(.leading, AppSpacing.pageLeading)
+                    .padding(.trailing, AppSpacing.pageTrailing)
+                    .padding(.top, 14)
+                    .padding(.bottom, AppSpacing.cardPadding)
+                    .frame(minHeight: geometry.size.height, alignment: .top)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
         .pagePaper()
     }
 
-    private func board(_ card: BingoCard) -> some View {
-        let result = viewModel.result(of: card)
-        return VStack(alignment: .leading, spacing: 0) {
-            ChapterHeader(
-                title: "WishBingo",
-                progress: result.progress,
-                spokenProgress: "\(result.progress.totalCount)マス中\(result.progress.completedCount)マス達成",
-                color: book.themeColor.cover
-            )
-            Text(result.lines.isEmpty ? "まだそろったラインはありません" : "\(result.lines.count)ライン達成")
-                .font(AppFont.itemTitle.font)
-                .foregroundStyle(result.lines.isEmpty ? AppColor.textSub : AppColor.accentText)
-                .frame(minHeight: AppSize.bingoLineCountHeight, alignment: .leading)
-            BingoGrid(card: card, result: result, title: viewModel.title(of:))
+    /// 紙1枚。見出しからページ番号まで、まとめてめくれる。
+    private func sheet(_ context: PageTurnContext) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if viewModel.cards.indices.contains(context.index) {
+                board(viewModel.cards[context.index], isImage: context.isImage)
+            }
+            Spacer(minLength: 0)
+            PageFooter(context: context, pageCount: viewModel.cards.count)
         }
+        .padding(.leading, AppSpacing.pageLeading)
+        .padding(.trailing, AppSpacing.pageTrailing)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+        .pagePaper()
+    }
+
+    @ViewBuilder
+    private func board(_ card: BingoCard, isImage: Bool) -> some View {
+        let result = viewModel.result(of: card)
+        ChapterHeader(
+            title: "WishBingo",
+            progress: result.progress,
+            spokenProgress: "\(result.progress.totalCount)マス中\(result.progress.completedCount)マス達成",
+            color: book.themeColor.cover
+        )
+        Text(result.lines.isEmpty ? "まだそろったラインはありません" : "\(result.lines.count)ライン達成")
+            .font(AppFont.itemTitle.font)
+            .foregroundStyle(result.lines.isEmpty ? AppColor.textSub : AppColor.accentText)
+            .frame(minHeight: AppSize.bingoLineCountHeight, alignment: .leading)
+            .padding(.top, AppSpacing.cardGap)
+            .padding(.bottom, AppSpacing.formInner)
+        BingoGrid(
+            card: card,
+            result: result,
+            title: viewModel.title(of:),
+            tapCell: { openedCell = OpenedCell(cardID: card.id, position: $0) },
+            isImage: isImage
+        ) { wishID, position in
+            cellMenu(wishID: wishID, position: position, card: card)
+        }
+    }
+
+    @ViewBuilder
+    private func cellMenu(wishID: UUID, position: Int, card: BingoCard) -> some View {
+        if let wish = viewModel.wish(id: wishID) {
+            Section(wish.title) {
+                if wish.isCompleted {
+                    Button("達成を取り消す", systemImage: "arrow.uturn.backward") { toggle(wishID) }
+                } else {
+                    Button("達成にする", systemImage: "checkmark") { toggle(wishID) }
+                }
+                Button("別のWishに変える", systemImage: "arrow.left.arrow.right") {
+                    openedCell = OpenedCell(cardID: card.id, position: position)
+                }
+                Button("マスから外す", systemImage: "minus.circle") {
+                    Task { await viewModel.place(nil, at: position, cardID: card.id) }
+                }
+            }
+        }
+    }
+
+    private func toggle(_ wishID: UUID) {
+        Task { await viewModel.toggleCompletion(wishID: wishID) }
     }
 }
 

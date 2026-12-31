@@ -8,6 +8,9 @@ struct PageTurnView<Page: View>: View {
     let currentPage: Int
     let pageCount: Int
     let goToPage: (Int) -> Void
+    /// `true`のときは、ページの中のボタンの上から始めたスワイプでもめくれる。
+    /// 横にスクロールする部品があるページでは、スクロールできなくなるので使わない。
+    var turnsOverButtons = false
     @ViewBuilder let page: (PageTurnContext) -> Page
 
     @State private var turn: PageTurn?
@@ -28,7 +31,8 @@ struct PageTurnView<Page: View>: View {
                         .accessibilityHidden(true)
                     }
                 }
-                .gesture(drag(size: geometry.size))
+                .highPriorityGesture(drag(size: geometry.size), isEnabled: turnsOverButtons)
+                .gesture(drag(size: geometry.size), isEnabled: !turnsOverButtons)
                 .accessibilityScrollAction { edge in
                     switch edge {
                     case .leading: turnPage(to: currentPage - 1, size: geometry.size)

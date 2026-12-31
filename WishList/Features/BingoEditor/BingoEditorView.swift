@@ -6,6 +6,8 @@ struct BingoEditorView: View {
     @State private var openedCell: OpenedCell?
     @Environment(\.dismiss) private var dismiss
     private let theme: BookThemeColor
+    /// 保存できたときに、Bingoのidを渡す。
+    private let onSave: (UUID) -> Void
 
     /// Wishを選んでいるマス。
     private struct OpenedCell: Identifiable {
@@ -13,7 +15,12 @@ struct BingoEditorView: View {
         var id: Int { position }
     }
 
-    init(viewModel: @autoclosure @escaping () -> BingoEditorViewModel, theme: BookThemeColor) {
+    init(
+        viewModel: @autoclosure @escaping () -> BingoEditorViewModel,
+        theme: BookThemeColor,
+        onSave: @escaping (UUID) -> Void = { _ in }
+    ) {
+        self.onSave = onSave
         _viewModel = State(initialValue: viewModel())
         self.theme = theme
     }
@@ -34,7 +41,7 @@ struct BingoEditorView: View {
                 submitTitle: "完了",
                 canSubmit: viewModel.canSave,
                 close: { dismiss() },
-                submit: { Task { if await viewModel.save() { dismiss() } } }
+                submit: save
             )
             .disabled(viewModel.isSaving)
         }
@@ -60,6 +67,14 @@ struct BingoEditorView: View {
             Button("OK") {}
         } message: {
             Text(viewModel.saveErrorMessage ?? "")
+        }
+    }
+
+    private func save() {
+        Task {
+            guard await viewModel.save() else { return }
+            onSave(viewModel.card.id)
+            dismiss()
         }
     }
 
