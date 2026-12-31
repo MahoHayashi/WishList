@@ -70,63 +70,28 @@ struct TrashView: View {
                     .font(AppFont.caption.font)
                     .foregroundStyle(AppColor.textSub)
                 ForEach(viewModel.books) { book in
-                    TrashedBookCard(
-                        book: book,
-                        remainingDays: viewModel.remainingDays(of: book),
-                        restore: { Task { await viewModel.restore(book) } },
-                        delete: { deletingBook = book }
-                    )
+                    ManagedBookCard(
+                        title: book.title,
+                        theme: book.themeColor,
+                        decoration: book.decoration,
+                        note: "あと\(viewModel.remainingDays(of: book))日で完全に削除"
+                    ) {
+                        Button("元に戻す") { Task { await viewModel.restore(book) } }
+                            .buttonStyle(.primary)
+                            .accessibilityLabel("\(book.title)を元に戻す")
+                        Button("完全に削除") { deletingBook = book }
+                            .buttonStyle(.plain)
+                            .font(AppFont.button.font)
+                            .foregroundStyle(AppColor.accentText)
+                            .padding(.horizontal, AppSpacing.cardPadding)
+                            .frame(minHeight: AppSize.minimumTapTarget)
+                            .contentShape(.rect)
+                            .accessibilityLabel("\(book.title)を完全に削除")
+                    }
                     .disabled(viewModel.processingIDs.contains(book.id))
                 }
             }
         }
-    }
-}
-
-/// ゴミ箱の本1冊。
-private struct TrashedBookCard: View {
-    let book: WishBook
-    let remainingDays: Int
-    let restore: () -> Void
-    let delete: () -> Void
-
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        // 文字が大きいときは、表紙の横に入らないので縦に並べる。
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: AppSpacing.cardGap))
-            : AnyLayout(HStackLayout(spacing: AppSpacing.cardPadding))
-        layout {
-            BookCoverPreview(title: book.title, theme: book.themeColor, decoration: book.decoration)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: AppSpacing.formInner) {
-                Text(book.title.replacing("\n", with: ""))
-                    .font(AppFont.itemTitle.font)
-                    .foregroundStyle(AppColor.textStrong)
-                    .lineLimit(2)
-                    .accessibilityAddTraits(.isHeader)
-                Text("あと\(remainingDays)日で完全に削除")
-                    .font(AppFont.caption.font)
-                    .foregroundStyle(AppColor.textSub)
-                Spacer(minLength: 0)
-                Button("元に戻す", action: restore)
-                    .buttonStyle(.primary)
-                    .accessibilityLabel("\(book.title)を元に戻す")
-                Button("完全に削除", action: delete)
-                    .buttonStyle(.plain)
-                    .font(AppFont.button.font)
-                    .foregroundStyle(AppColor.accentText)
-                    .padding(.horizontal, AppSpacing.cardPadding)
-                    .frame(minHeight: AppSize.minimumTapTarget)
-                    .contentShape(.rect)
-                    .accessibilityLabel("\(book.title)を完全に削除")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(AppSpacing.cardPadding)
-        .background(AppColor.surface, in: .rect(cornerRadius: AppRadius.card))
-        .overlay { RoundedRectangle(cornerRadius: AppRadius.card).strokeBorder(AppColor.line) }
     }
 }
 
