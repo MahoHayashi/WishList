@@ -224,26 +224,7 @@ final class WishListUITests: XCTestCase {
     /// 付箋からBingoを作り、Wishを達成するとBingoにも反映されること。
     @MainActor
     func testCreateBingo() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-inMemoryStore"]
-        app.launch()
-        app.buttons["本を作る"].firstMatch.tap()
-        let titleField = app.textFields["本のタイトル、必須"]
-        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
-        titleField.tap()
-        titleField.typeText("Trip\n")
-        app.buttons["完了"].firstMatch.tap()
-        XCTAssertTrue(titleField.waitForNonExistence(timeout: 5))
-        app.buttons["Trip"].tap()
-        XCTAssertTrue(app.buttons["追加"].waitForExistence(timeout: 5))
-        app.buttons["追加"].tap()
-        app.buttons["Wishを追加"].tap()
-        let wishField = app.textFields["叶えたいこと、必須"]
-        XCTAssertTrue(wishField.waitForExistence(timeout: 5))
-        wishField.tap()
-        wishField.typeText("Sea\n")
-        app.buttons["保存"].tap()
-        XCTAssertTrue(wishField.waitForNonExistence(timeout: 5))
+        let app = launchWithWish()
 
         app.buttons["Bingoの章"].tap()
         XCTAssertTrue(app.buttons["Bingoを作成する"].waitForExistence(timeout: 5))
@@ -274,6 +255,19 @@ final class WishListUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Wishを編集"].exists)
         app.buttons["マスから外す"].tap()
         XCTAssertTrue(app.buttons["1行1列、空きマス"].waitForExistence(timeout: 5))
+    }
+
+    /// Bingoを足して、めくり、削除し、下のタブの一覧からも開けること。
+    @MainActor
+    func testBingoPagesAndList() throws {
+        let app = launchWithWish()
+        app.buttons["Bingoの章"].tap()
+        XCTAssertTrue(app.buttons["Bingoを作成する"].waitForExistence(timeout: 5))
+        app.buttons["Bingoを作成する"].tap()
+        XCTAssertTrue(app.buttons["ランダム配置"].waitForExistence(timeout: 5))
+        app.buttons["ランダム配置"].tap()
+        app.buttons["完了"].tap()
+        XCTAssertTrue(app.buttons["Bingoを追加"].waitForExistence(timeout: 5))
 
         // 2枚目を作るとそのページが開き、マスの上からスワイプしても戻れること。
         app.buttons["Bingoを追加"].tap()
@@ -293,6 +287,41 @@ final class WishListUITests: XCTestCase {
         app.buttons["Bingoを削除"].tap()
         app.alerts.buttons["削除"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["1ページ中1ページ目"].firstMatch.waitForExistence(timeout: 5))
+
+        // 下のタブの一覧から、その本のBingoのページが開き、戻ると一覧に戻ること。
+        app.tabBars.buttons["Bingo"].tap()
+        let card = app.buttons["Trip、まだ0ライン、9マス中0マス達成"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.tap()
+        XCTAssertTrue(app.buttons["Bingoを追加"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+    }
+
+    /// 「Trip」の本に、Wish「Sea」を1つ入れて開いた状態にする。
+    @MainActor
+    private func launchWithWish() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-inMemoryStore"]
+        app.launch()
+        app.buttons["本を作る"].firstMatch.tap()
+        let titleField = app.textFields["本のタイトル、必須"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        titleField.tap()
+        titleField.typeText("Trip\n")
+        app.buttons["完了"].firstMatch.tap()
+        XCTAssertTrue(titleField.waitForNonExistence(timeout: 5))
+        app.buttons["Trip"].tap()
+        XCTAssertTrue(app.buttons["追加"].waitForExistence(timeout: 5))
+        app.buttons["追加"].tap()
+        app.buttons["Wishを追加"].tap()
+        let wishField = app.textFields["叶えたいこと、必須"]
+        XCTAssertTrue(wishField.waitForExistence(timeout: 5))
+        wishField.tap()
+        wishField.typeText("Sea\n")
+        app.buttons["保存"].tap()
+        XCTAssertTrue(wishField.waitForNonExistence(timeout: 5))
+        return app
     }
 
     @MainActor
