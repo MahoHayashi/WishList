@@ -34,7 +34,7 @@ struct BookDetailView: View {
             }
             // 付箋は本の下から出ているように見せる。
             .zIndex(1)
-            ChapterTabs(selection: $chapter)
+            ChapterTabs(selection: $chapter, selectedColor: book.themeColor.cover)
         }
         .padding(.leading, 10)
         .padding(.vertical, AppSpacing.cardGap)

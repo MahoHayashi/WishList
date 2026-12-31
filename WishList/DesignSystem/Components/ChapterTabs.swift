@@ -16,6 +16,8 @@ enum BookChapter: String, CaseIterable {
 /// 開いた本の右端からはみ出す、縦書きの付箋。
 struct ChapterTabs: View {
     @Binding var selection: BookChapter
+    /// 選んでいる付箋の色。本の表紙と同じ色にする。
+    let selectedColor: Color
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.formInner) {
@@ -48,7 +50,7 @@ struct ChapterTabs: View {
                     UnevenRoundedRectangle(
                         bottomTrailingRadius: AppRadius.chapterTab, topTrailingRadius: AppRadius.chapterTab
                     )
-                    .fill(isSelected ? AppColor.chapterTabSelected : AppColor.chapterTab)
+                    .fill(isSelected ? selectedColor : AppColor.chapterTab)
                     .appShadow(.book)
                 }
                 // 見た目は細いので、画面の端まで押せるようにする。
@@ -66,7 +68,7 @@ struct ChapterTabs: View {
     @Previewable @State var chapter = BookChapter.wishList
     HStack(alignment: .top, spacing: 0) {
         BookPageView(theme: .dustyPink) { Text(chapter.rawValue) }.zIndex(1)
-        ChapterTabs(selection: $chapter)
+        ChapterTabs(selection: $chapter, selectedColor: BookThemeColor.dustyPink.cover)
     }
     .padding(.leading, 10)
     .background(AppColor.background)
