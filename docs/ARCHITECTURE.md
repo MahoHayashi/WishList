@@ -230,6 +230,7 @@ IDはクライアント生成UUIDを基本とし、FirestoreのユーザーIDは
 - 個人本のSwiftDataモデルは@Relationshipを使わず、bookIDなどのidで結び付ける。WishBookを完全に削除するときの関連データの削除と、Bingo参照のnull化は、保存処理で行い、明示的にテストする。画像ファイルはDBのcascadeでは消えないため別途削除する。
 - SwiftDataのVersionedSchema / SchemaMigrationPlanを初期段階から用意する。保存する形を変えるときは新しい版を足し、前の版からの移行をテストする。
 - 思い出（`WishMemoryRecord`）と写真（`WishPhotoRecord`）は第3版で追加した。写真もコメントもないときは、思い出の行を作らない。
+- 本ごとの自分だけの設定（`BookPreferenceRecord`）は第5版で追加した。設定を変えた本にだけ行を作り、読むときに`WishBook`の`archivedAt`に入れる。個人の本では`userID`を持たない。
 - 本を作ると、最初から用意する8つのカテゴリを同時に保存する。
 
 ### 日付の扱い
