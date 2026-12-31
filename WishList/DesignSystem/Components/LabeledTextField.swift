@@ -44,7 +44,8 @@ struct LabeledTextField: View {
     }
 }
 
-private struct RequiredBadge: View {
+/// 必ず入力する項目の印。
+struct RequiredBadge: View {
     var body: some View {
         Text("必須")
             .font(AppFont.tag.font)

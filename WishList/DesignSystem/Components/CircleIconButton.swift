@@ -11,15 +11,24 @@ struct CircleIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(AppColor.textStrong)
-                .frame(width: AppSize.minimumTapTarget, height: AppSize.minimumTapTarget)
-                .contentShape(.circle)
-                .modifier(CircleGlassBackground())
+            CircleIconLabel(systemImage: systemImage)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+/// 丸ボタンの見た目。`Menu`のように、ボタン以外で開くものにも使う。
+struct CircleIconLabel: View {
+    let systemImage: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 17, weight: .regular))
+            .foregroundStyle(AppColor.textStrong)
+            .frame(width: AppSize.minimumTapTarget, height: AppSize.minimumTapTarget)
+            .contentShape(.circle)
+            .modifier(CircleGlassBackground())
     }
 }
 
