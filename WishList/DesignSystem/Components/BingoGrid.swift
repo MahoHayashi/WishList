@@ -1,0 +1,219 @@
+import SwiftUI
+
+/// Bingoの表。
+///
+/// `result`を渡すと、達成したマスとそろったラインも描く。`tapCell`を渡すと、FREE以外のマスを押せる。
+struct BingoGrid: View {
+    let card: BingoCard
+    var result: BingoResult?
+    /// 置いてあるWishのタイトル。
+    let title: (_ wishID: UUID) -> String?
+    /// 達成したマスに出す写真。
+    var photo: (_ wishID: UUID) -> CGImage? = { _ in nil }
+    var tapCell: ((_ position: Int) -> Void)?
+
+    private var side: Int { card.size.rawValue }
+    private var spacing: CGFloat { card.size == .three ? AppSpacing.bingoCell : AppSpacing.bingoCellDense }
+
+    var body: some View {
+        Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
+            ForEach(0..<side, id: \.self) { row in
+                GridRow {
+                    ForEach(0..<side, id: \.self) { column in
+                        cell(at: row * side + column)
+                    }
+                }
+            }
+        }
+        // 線をマスの下に敷き、間のすき間だけに見せる。上に引くと、Wishの文字が読みにくくなる。
+        .background {
+            if let result, !result.lines.isEmpty {
+                BingoLinesShape(lines: result.lines, size: card.size)
+                    .stroke(AppColor.accent, lineWidth: 8)
+                    .accessibilityHidden(true)
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        // マスは表の幅で決まり、文字に合わせて広げられない。全文はVoiceOverとWishの一覧で読める。
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    @ViewBuilder
+    private func cell(at position: Int) -> some View {
+        let content = BingoCell(
+            content: content(at: position),
+            color: color(at: position),
+            font: font,
+            showsPlus: tapCell != nil,
+            isInLine: isInLine(position)
+        )
+        if let tapCell, position != card.freePosition {
+            Button { tapCell(position) } label: { content }
+                .buttonStyle(.plain)
+                .accessibilityLabel(spokenLabel(at: position))
+                .accessibilityHint(card.wishIDs[position] == nil ? "Wishを選びます" : "Wishを変えるか、外します")
+        } else {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spokenLabel(at: position))
+        }
+    }
+
+    private func content(at position: Int) -> BingoCell.Content {
+        if position == card.freePosition { return .free }
+        guard let wishID = card.wishIDs[position], let title = title(wishID) else { return .empty }
+        let isCompleted = result?.completedPositions.contains(position) ?? false
+        return .wish(title: title, isCompleted: isCompleted, photo: isCompleted ? photo(wishID) : nil)
+    }
+
+    private func isInLine(_ position: Int) -> Bool {
+        result?.lines.contains { $0.positions(in: card.size).contains(position) } ?? false
+    }
+
+    /// どの大きさでも、縦と横に隣り合うマスが同じ色にならない順番。
+    private func color(at position: Int) -> Color {
+        AppColor.bingoCells[(position / side * 3 + position % side) % AppColor.bingoCells.count]
+    }
+
+    private var font: Font {
+        switch card.size {
+        case .three: AppFont.bingoCellLarge.font
+        case .four: AppFont.bingoCellMedium.font
+        case .five: AppFont.bingoCellSmall.font
+        }
+    }
+
+    private func spokenLabel(at position: Int) -> String {
+        let place = "\(position / side + 1)行\(position % side + 1)列"
+        let line = isInLine(position) ? ["ライン達成"] : []
+        let detail = switch content(at: position) {
+        case .free: ["FREE"]
+        case .empty: ["空きマス"]
+        case .wish(let title, let isCompleted, _): isCompleted ? [title, "達成済み"] : [title]
+        }
+        return ([place] + detail + line).joined(separator: "、")
+    }
+}
+
+/// Bingoの1マス。
+private struct BingoCell: View {
+    enum Content {
+        case empty
+        case free
+        case wish(title: String, isCompleted: Bool, photo: CGImage?)
+    }
+
+    let content: Content
+    let color: Color
+    let font: Font
+    let showsPlus: Bool
+    let isInLine: Bool
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: AppRadius.bingoCell) }
+
+    var body: some View {
+        // 中身の大きさでマスの形が変わらないよう、正方形の上に重ねる。
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay { inside }
+            .clipShape(shape)
+            .overlay {
+                if isInLine { shape.strokeBorder(AppColor.accent, lineWidth: 2.5) }
+            }
+            .contentShape(shape)
+    }
+
+    @ViewBuilder
+    private var inside: some View {
+        switch content {
+        case .empty:
+            shape
+                .strokeBorder(AppColor.checkRing, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                .overlay {
+                    if showsPlus {
+                        Image(systemName: "plus")
+                            .font(.system(size: 15))
+                            .foregroundStyle(AppColor.textSub)
+                    }
+                }
+        case .free:
+            AppColor.surfaceTint
+                .overlay {
+                    VStack(spacing: 2) {
+                        FlowerIllustration(
+                            petal: Color(.Palette.Illustration.stampPink),
+                            center: Color(.Palette.Illustration.flowerGold),
+                            size: 26
+                        )
+                        Text("FREE").font(font).foregroundStyle(AppColor.textStrong).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
+        case .wish(_, _, let photo?):
+            Color.clear.overlay {
+                Image(decorative: photo, scale: 1).resizable().scaledToFill()
+            }
+        case .wish(let title, let isCompleted, nil):
+            color.overlay {
+                VStack(spacing: 3) {
+                    if isCompleted {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(AppColor.textStrong)
+                            .frame(width: 18, height: 18)
+                            .background(AppColor.sage, in: .circle)
+                    }
+                    Text(title)
+                        .font(font)
+                        .foregroundStyle(AppColor.textStrong)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(isCompleted ? 2 : 3)
+                        .minimumScaleFactor(0.8)
+                }
+                .padding(4)
+            }
+        }
+    }
+}
+
+/// そろったラインのマスをつなぐ線。
+private nonisolated struct BingoLinesShape: Shape {
+    let lines: Set<BingoLine>
+    let size: BingoSize
+
+    func path(in rect: CGRect) -> Path {
+        // マスの間隔を同じ割合で分けても、中央の位置は変わらない。
+        let step = CGSize(width: rect.width / CGFloat(size.rawValue), height: rect.height / CGFloat(size.rawValue))
+        func center(of position: Int) -> CGPoint {
+            CGPoint(
+                x: rect.minX + step.width * (CGFloat(position % size.rawValue) + 0.5),
+                y: rect.minY + step.height * (CGFloat(position / size.rawValue) + 0.5)
+            )
+        }
+        return Path { path in
+            for line in lines {
+                let positions = line.positions(in: size)
+                guard let first = positions.first, let last = positions.last else { continue }
+                path.move(to: center(of: first))
+                path.addLine(to: center(of: last))
+            }
+        }
+    }
+}
+
+#if DEBUG
+#Preview {
+    ScrollView {
+        ForEach(BingoSize.allCases, id: \.self) { size in
+            let sample = BingoCard.sample(size: size)
+            BingoGrid(
+                card: sample.card,
+                result: BingoEngine.evaluate(sample.card, wishes: sample.wishes),
+                title: { id in sample.wishes.first { $0.id == id }?.title }
+            )
+            BingoGrid(card: sample.card, title: { id in sample.wishes.first { $0.id == id }?.title }, tapCell: { _ in })
+        }
+        .padding()
+    }
+    .background(AppColor.surface)
+}
+#endif

@@ -37,6 +37,16 @@ enum AppColor {
     /// カレンダーの、Wishのない日とある日
     static let calendarDay = Color(.Palette.calendarDay)
     static let calendarEventDay = Color(.Palette.calendarEventDay)
+    /// 本の右側の付箋。選んでいないものと、選んでいるもの
+    static let chapterTab = Color(.Palette.chapterTab)
+    static let chapterTabSelected = Color(.Palette.chapterTabSelected)
+    /// Bingoの「ランダム配置」のボタン
+    static let bingoShuffle = Color(.Palette.bingoShuffle)
+    /// Bingoのマス。この順に繰り返して使う
+    static let bingoCells = [
+        Color(.Palette.BingoCell.pink), Color(.Palette.BingoCell.green), Color(.Palette.BingoCell.yellow),
+        Color(.Palette.BingoCell.blue), Color(.Palette.BingoCell.purple),
+    ]
     /// 影。濃さは`AppShadow`で決める
     static let shadow = Color(.Palette.shadow)
 }

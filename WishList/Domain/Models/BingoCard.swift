@@ -53,6 +53,36 @@ nonisolated struct BingoCard: Identifiable, Equatable, Sendable {
         guard placedWishIDs.count == placedCount else { throw .validation(.wishAlreadyInBingo) }
     }
 
+    /// 空のBingoを作る。中央のない大きさでは、FREEを望んでも「なし」にする。
+    init(id: UUID, bookID: UUID, size: BingoSize, prefersFreeCenter: Bool, createdAt: Date) {
+        self.id = id
+        self.bookID = bookID
+        self.size = size
+        hasFreeCenter = prefersFreeCenter && size.center != nil
+        wishIDs = Array(repeating: nil, count: size.cellCount)
+        self.createdAt = createdAt
+        updatedAt = createdAt
+    }
+
+    /// 作っている途中で大きさかFREEを変えたBingo。置いてあるWishは、入るだけ引き継ぐ。
+    func rebuilt(size newSize: BingoSize, prefersFreeCenter: Bool) -> BingoCard {
+        var card = BingoCard(
+            id: id, bookID: bookID, size: newSize, prefersFreeCenter: prefersFreeCenter, createdAt: createdAt
+        )
+        var moved: [UUID] = []
+        for (position, wishID) in wishIDs.enumerated() {
+            guard let wishID else { continue }
+            if newSize == size, position != card.freePosition {
+                card.wishIDs[position] = wishID
+            } else {
+                moved.append(wishID)
+            }
+        }
+        let emptyPositions = card.wishIDs.indices.filter { card.wishIDs[$0] == nil && $0 != card.freePosition }
+        for (position, wishID) in zip(emptyPositions, moved) { card.wishIDs[position] = wishID }
+        return card
+    }
+
     var freePosition: Int? { hasFreeCenter ? size.center : nil }
 
     /// Wishを置けるマスの数。FREEは数えない。

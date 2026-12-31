@@ -23,6 +23,11 @@ enum AppSpacing {
     static let pageTrailing: CGFloat = 12
     /// カレンダーのマスの間隔
     static let calendarCell: CGFloat = 4
+    /// Bingoのマスの間隔。3×3と、それより細かいとき
+    static let bingoCell: CGFloat = 9
+    static let bingoCellDense: CGFloat = 6
+    /// 開いた本の上から、最初の付箋まで
+    static let chapterTabTop: CGFloat = 26
     /// 入力項目どうしの間隔
     static let formItem: CGFloat = 22
     /// 入力項目の中の部品どうしの間隔
@@ -48,6 +53,11 @@ enum AppSize {
     static let multilineInputHeight: CGFloat = 96
     /// 見出しが中に入った欄（開始・終了）
     static let periodFieldHeight: CGFloat = 56
+    /// 本の右側の付箋。選んでいるものは、少し外へ出す
+    static let chapterTabWidth: CGFloat = 34
+    static let chapterTabSelectedWidth: CGFloat = 38
+    /// 未作成の画面に置くBingoの絵
+    static let bingoIllustration: CGFloat = 206
     /// ナビゲーションの「完了」「保存」の幅
     static let primaryButtonMinWidth: CGFloat = 64
 
@@ -72,6 +82,7 @@ enum AppRadius {
     static let segmentTrack: CGFloat = 14
     static let input: CGFloat = 13
     static let bingoCell: CGFloat = 12
+    static let chapterTab: CGFloat = 6
     /// セグメントの内側
     static let segmentThumb: CGFloat = 11
     static let calendarCell: CGFloat = 10
