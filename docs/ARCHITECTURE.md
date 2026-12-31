@@ -296,7 +296,7 @@ BingoEngineは純粋なSwiftロジックとし、UIやDBから分離する。
 
 CalendarEventBuilderがWishから予定・期限・達成イベントを生成する。イベントIDはwishIDと種別の組み合わせ。独立したCalendar DBは設けない。
 
-Foundation.Calendarで月初・月末・曜日配置を算出し、SwiftUI LazyVGridで月表示する。月・本ID・種別フィルター・選択日をCalendarViewModelの状態で管理する。日付別イベントを辞書にまとめ、各セルで全Wishを繰り返し走査しない。写真はサムネイルのみ読み込む。日付タップからWishEditorにplannedDateを渡す。端末の標準カレンダーへの書き込みは初期仕様に含めない。
+`YearMonth`の計算で月末と曜日の配置を求め（端末の暦やタイムゾーンに左右されないようにするため）、SwiftUI LazyVGridで月表示する。月・本ID・種別フィルター・選択日をCalendarViewModelの状態で管理する。日付別イベントを辞書にまとめ、各セルで全Wishを繰り返し走査しない。写真はサムネイルのみ読み込む。日付タップからWishEditorにplannedDateを渡す。端末の標準カレンダーへの書き込みは初期仕様に含めない。
 
 ## 11. 写真管理
 
@@ -316,7 +316,7 @@ spec.mdのカラーパレットをColor AssetsとDesign Tokensに定義する。
 |---|---|
 | BookCoverView | ZStack、背表紙、装飾、進捗 |
 | BookshelfView | 横スクロール、LazyHStack、セクション |
-| FloatingTabBar | TabViewの選択状態と連動するカスタム表示。Safe Areaを尊重 |
+| MainTabView | 標準のTabView。iOS 26以降は浮いたカプセルになる。独自のタブバーは作らない |
 | BookPageView | 方眼紙をCanvas等で描画、内容は通常のView |
 | ChapterTabs | WishList/Bingoの付箋、選択状態を明示 |
 | WishRow | チェック、カテゴリ、日付、サムネイル |

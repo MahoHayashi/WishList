@@ -149,14 +149,17 @@ actor LocalRepository {
 
     // MARK: - 思い出
 
-    nonisolated func observeMemories(bookID: UUID) -> AsyncThrowingStream<[WishMemory], any Error> {
+    /// `bookID`が`nil`のときは、すべての本の思い出を流す。
+    nonisolated func observeMemories(bookID: UUID?) -> AsyncThrowingStream<[WishMemory], any Error> {
         observe(.memories) { repository in
-            let photos = try repository.fetch(FetchDescriptor<WishPhotoRecord>(
-                predicate: #Predicate { $0.bookID == bookID },
-                sortBy: [SortDescriptor(\.sortIndex)]
-            ))
-            let photosByWish = Dictionary(grouping: photos, by: \.wishID)
-            return try repository.fetch(FetchDescriptor<WishMemoryRecord>(predicate: #Predicate { $0.bookID == bookID }))
+            var photos = FetchDescriptor<WishPhotoRecord>(sortBy: [SortDescriptor(\.sortIndex)])
+            var memories = FetchDescriptor<WishMemoryRecord>()
+            if let bookID {
+                photos.predicate = #Predicate { $0.bookID == bookID }
+                memories.predicate = #Predicate { $0.bookID == bookID }
+            }
+            let photosByWish = Dictionary(grouping: try repository.fetch(photos), by: \.wishID)
+            return try repository.fetch(memories)
                 .map { $0.makeMemory(photos: (photosByWish[$0.wishID] ?? []).map { $0.makePhoto() }) }
         }
     }
@@ -352,6 +355,7 @@ nonisolated extension WishClient {
 nonisolated extension MemoryClient {
     static func local(_ repository: LocalRepository, photoStore: PhotoStore) -> MemoryClient {
         MemoryClient(
+            observeAll: { repository.observeMemories(bookID: nil) },
             observe: { repository.observeMemories(bookID: $0) },
             save: { await photoStore.remove(try await repository.save($0)) }
         )

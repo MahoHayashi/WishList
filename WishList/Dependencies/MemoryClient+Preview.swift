@@ -8,6 +8,7 @@ nonisolated extension MemoryClient {
     /// 渡した思い出を1回だけ流す。保存はしない。
     static func preview(_ memories: [WishMemory]) -> MemoryClient {
         MemoryClient(
+            observeAll: { AsyncThrowingStream { $0.yield(memories) } },
             observe: { bookID in
                 AsyncThrowingStream { $0.yield(memories.filter { $0.bookID == bookID }) }
             },
