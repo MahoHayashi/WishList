@@ -17,6 +17,8 @@ nonisolated enum ValidationError: Error, Equatable, Sendable {
     case tooManyPhotos
     case unreadablePhoto
     case otherCategoryIsRequired
+    case invalidBingoLayout
+    case wishAlreadyInBingo
 }
 
 nonisolated extension DomainError: LocalizedError {
@@ -39,6 +41,8 @@ nonisolated extension ValidationError {
         case .tooManyPhotos: "写真は\(WishMemory.maximumPhotoCount)枚まで追加できます。"
         case .unreadablePhoto: "この写真は読み込めませんでした。別の写真をお試しください。"
         case .otherCategoryIsRequired: "ほかのカテゴリを削除したときの移動先になるため、このカテゴリは削除できません。"
+        case .invalidBingoLayout: "このマスには置けません。"
+        case .wishAlreadyInBingo: "同じWishは、1つのBingoに1回だけ置けます。"
         }
     }
 }
