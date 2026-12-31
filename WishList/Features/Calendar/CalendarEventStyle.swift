@@ -9,6 +9,11 @@ extension CalendarEvent.Kind {
         }
     }
 
+    /// 「表示する項目」のメニューでの名前。
+    var filterName: String {
+        self == .planned ? "予定" : name
+    }
+
     var systemImage: String {
         switch self {
         case .planned: "pin"
@@ -24,4 +29,9 @@ extension CalendarEvent.Kind {
         case .completed: .calendarCompleted
         }
     }
+}
+
+extension WishBook {
+    /// 表紙で折り返すために入れた改行を除いたタイトル。1行で出すときに使う。
+    var singleLineTitle: String { title.replacing("\n", with: "") }
 }

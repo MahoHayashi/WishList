@@ -17,6 +17,14 @@ final class CalendarViewModel {
         let categories: [Category]
     }
 
+    /// 開いている追加のシート。
+    struct Adding: Identifiable {
+        let id = UUID()
+        /// 最初に選んでおく本。
+        let bookID: UUID?
+        let date: LocalDate
+    }
+
     /// 本、Wish、思い出がすべてそろうまでは`loading`。
     private(set) var phase = Phase.loading
     /// 表示している月。
@@ -26,18 +34,25 @@ final class CalendarViewModel {
     /// 値を変えると、画面が購読をやり直す。
     private(set) var attempt = 0
     var opened: Opened?
+    var adding: Adding?
+    private(set) var filter: CalendarFilter
+    /// ゴミ箱の本を除いた、すべての本。
+    var availableBooks: [WishBook] { books ?? [] }
     /// Wishを開けなかったときのメッセージ。画面が閉じると`nil`に戻す。
     var openErrorMessage: String?
 
-    private var books: [UUID: WishBook]?
+    private var books: [WishBook]?
     private var wishes: [Wish]?
     private var memories: [UUID: WishMemory]?
     /// マスごとに全部のWishを調べないよう、変更があったときにまとめて作る。
     private var eventsByDate: [LocalDate: [CalendarEvent]] = [:]
+    /// 絞り込みで隠れている予定がある日。
+    private var datesWithHiddenEvents: Set<LocalDate> = []
     private let bookClient: BookClient
     private let wishClient: WishClient
     private let categoryClient: CategoryClient
     private let memoryClient: MemoryClient
+    private let filterClient: CalendarFilterClient
     private let timeZone: TimeZone
 
     init(
@@ -45,6 +60,7 @@ final class CalendarViewModel {
         wishClient: WishClient,
         categoryClient: CategoryClient,
         memoryClient: MemoryClient,
+        filterClient: CalendarFilterClient,
         timeZone: TimeZone = .current,
         now: Date = .now
     ) {
@@ -52,6 +68,8 @@ final class CalendarViewModel {
         self.wishClient = wishClient
         self.categoryClient = categoryClient
         self.memoryClient = memoryClient
+        self.filterClient = filterClient
+        filter = filterClient.load()
         self.timeZone = timeZone
         let today = LocalDate(now, in: timeZone)
         self.today = today
@@ -76,7 +94,19 @@ final class CalendarViewModel {
         event.kind == .completed ? memories?[event.wish.id]?.representativePhoto : nil
     }
 
-    func book(of wish: Wish) -> WishBook? { books?[wish.bookID] }
+    func book(of wish: Wish) -> WishBook? { books?.first { $0.id == wish.bookID } }
+
+    /// 絞り込んでいる本。選んだ本がゴミ箱に入ったら、すべての本に戻る。
+    var selectedBookID: UUID? {
+        availableBooks.contains { $0.id == filter.bookID } ? filter.bookID : nil
+    }
+
+    var hidesSelectedEvents: Bool { datesWithHiddenEvents.contains(selectedDate) }
+
+    /// 本の最後にWishを追加するときの並び順。
+    func nextWishSortIndex(in bookID: UUID) -> Int {
+        ((wishes ?? []).filter { $0.bookID == bookID }.map(\.sortIndex).max() ?? -1) + 1
+    }
 
     func wish(id: UUID) -> Wish? { wishes?.first { $0.id == id } }
 
@@ -107,6 +137,43 @@ final class CalendarViewModel {
         } else if let first = LocalDate(year: month.year, month: month.month, day: 1) {
             selectedDate = first
         }
+    }
+
+    /// 1冊に絞り込む。`nil`はすべての本。
+    func select(bookID: UUID?) {
+        filter.bookID = bookID
+        applyFilter()
+    }
+
+    func setVisible(_ isVisible: Bool, kind: CalendarEvent.Kind) {
+        if isVisible { filter.hiddenKinds.remove(kind) } else { filter.hiddenKinds.insert(kind) }
+        applyFilter()
+    }
+
+    /// 選んでいる日にWishを追加するシートを開く。違う本に入れないよう、本が決まらないときは未選択にする。
+    func startAdding() {
+        let onlyBook = availableBooks.count == 1 ? availableBooks.first?.id : nil
+        adding = Adding(bookID: selectedBookID ?? onlyBook, date: selectedDate)
+    }
+
+    /// 追加したWishが見えるように、その日へ移り、隠している絞り込みを外す。
+    func reveal(bookID: UUID?, kind: WishDateKind, date: LocalDate) {
+        let eventKind: CalendarEvent.Kind
+        switch kind {
+        case .none: return
+        case .planned: eventKind = .planned
+        case .due: eventKind = .due
+        }
+        selectedDate = date
+        month = date.yearMonth
+        if selectedBookID != bookID { filter.bookID = nil }
+        filter.hiddenKinds.remove(eventKind)
+        applyFilter()
+    }
+
+    private func applyFilter() {
+        filterClient.save(filter)
+        update()
     }
 
     /// 編集に使うカテゴリを読んでから、Wishを開く。
@@ -152,7 +219,7 @@ final class CalendarViewModel {
     private func observeBooks() async throws {
         for try await books in bookClient.observe() {
             // ゴミ箱の本のWishは出さない。
-            self.books = Dictionary(uniqueKeysWithValues: books.filter { $0.deletedAt == nil }.map { ($0.id, $0) })
+            self.books = books.filter { $0.deletedAt == nil }
             update()
         }
     }
@@ -173,7 +240,18 @@ final class CalendarViewModel {
 
     private func update() {
         guard let books, let wishes, memories != nil else { return }
-        eventsByDate = CalendarEventBuilder.eventsByDate(wishes: wishes.filter { books[$0.bookID] != nil })
+        let bookIDs = Set(books.map(\.id))
+        let selectedBookID = selectedBookID
+        let all = CalendarEventBuilder.eventsByDate(wishes: wishes.filter { bookIDs.contains($0.bookID) })
+        eventsByDate = all
+            .mapValues { events in
+                events.filter { event in
+                    (selectedBookID == nil || event.wish.bookID == selectedBookID)
+                        && !filter.hiddenKinds.contains(event.kind)
+                }
+            }
+            .filter { !$0.value.isEmpty }
+        datesWithHiddenEvents = Set(all.filter { $0.value.count != eventsByDate[$0.key, default: []].count }.keys)
         phase = .loaded
     }
 }

@@ -12,7 +12,8 @@ struct CalendarView: View {
             bookClient: dependencies.bookClient,
             wishClient: dependencies.wishClient,
             categoryClient: dependencies.categoryClient,
-            memoryClient: dependencies.memoryClient
+            memoryClient: dependencies.memoryClient,
+            filterClient: dependencies.calendarFilterClient
         ))
     }
 
@@ -29,12 +30,15 @@ struct CalendarView: View {
         }
         // スクロールした内容が、時刻や電池の表示と重ならないようにする。
         .topBar {
-            Text("Calendar")
-                .font(AppFont.screenTitle.font)
-                .foregroundStyle(AppColor.textStrong)
-                .frame(maxWidth: .infinity, minHeight: AppSize.minimumTapTarget, alignment: .leading)
-                .padding(.horizontal, AppSpacing.screenHorizontal)
-                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Text("Calendar")
+                    .font(AppFont.screenTitle.font)
+                    .foregroundStyle(AppColor.textStrong)
+                    .frame(maxWidth: .infinity, minHeight: AppSize.minimumTapTarget, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                kindMenu
+            }
+            .padding(.horizontal, AppSpacing.screenHorizontal)
         }
         .background(AppColor.background)
         .sheet(item: $viewModel.opened) { opened in
@@ -49,6 +53,20 @@ struct CalendarView: View {
                 ) {
                     viewModel.opened = nil
                 }
+            }
+        }
+        .sheet(item: $viewModel.adding) { adding in
+            CalendarWishAddView(
+                viewModel: CalendarWishAddViewModel(
+                    books: viewModel.availableBooks,
+                    bookID: adding.bookID,
+                    date: adding.date,
+                    nextSortIndex: viewModel.nextWishSortIndex(in:),
+                    wishClient: dependencies.wishClient,
+                    categoryClient: dependencies.categoryClient
+                )
+            ) { form in
+                viewModel.reveal(bookID: form.bookID, kind: form.dateKind, date: form.date)
             }
         }
         .alert(
@@ -78,8 +96,72 @@ struct CalendarView: View {
             ErrorRetryView(message: message, retry: viewModel.retry)
                 .frame(maxWidth: .infinity)
         case .loaded:
+            // 1冊のときは、絞り込んでも変わらない。
+            if viewModel.availableBooks.count > 1 { bookChips }
             monthCard
             dayCard
+        }
+    }
+
+    // MARK: - 絞り込み
+
+    /// 予定、期限、達成のどれを出すかを選ぶメニュー。続けて選べるよう、押しても閉じない。
+    private var kindMenu: some View {
+        let hiddenKinds = viewModel.filter.hiddenKinds
+        return Menu {
+            Section("表示する項目") {
+                ForEach(CalendarEvent.Kind.allCases, id: \.self) { kind in
+                    Toggle(isOn: Binding(
+                        get: { !viewModel.filter.hiddenKinds.contains(kind) },
+                        set: { viewModel.setVisible($0, kind: kind) }
+                    )) {
+                        Label(kind.filterName, systemImage: kind.systemImage)
+                    }
+                }
+            }
+        } label: {
+            CircleIconLabel(systemImage: "line.3.horizontal.decrease")
+                .overlay(alignment: .topTrailing) {
+                    // 隠している項目があることを示す。
+                    if !hiddenKinds.isEmpty {
+                        Circle().fill(AppColor.accentText).frame(width: 10, height: 10).padding(2)
+                    }
+                }
+        }
+        .menuActionDismissBehavior(.disabled)
+        .buttonStyle(.plain)
+        .accessibilityLabel("表示する項目")
+        .accessibilityValue(
+            hiddenKinds.isEmpty
+                ? "すべて表示"
+                : CalendarEvent.Kind.allCases.filter(hiddenKinds.contains).map(\.filterName).joined(separator: "、") + "を非表示"
+        )
+    }
+
+    private var bookChips: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    CategoryChip(title: "すべての本", isSelected: viewModel.selectedBookID == nil) {
+                        viewModel.select(bookID: nil)
+                    }
+                    ForEach(viewModel.availableBooks) { book in
+                        CategoryChip(title: book.singleLineTitle, isSelected: viewModel.selectedBookID == book.id) {
+                            viewModel.select(bookID: book.id)
+                        }
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .contentMargins(.horizontal, AppSpacing.screenHorizontal, for: .scrollContent)
+            // 画面の端までスクロールできるように、外側の余白を打ち消す。
+            .padding(.horizontal, -AppSpacing.screenHorizontal)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("本で絞り込む")
+            // 前に選んだ本が画面の外にあっても、選んでいることが分かるようにする。
+            .onAppear {
+                if let id = viewModel.selectedBookID { proxy.scrollTo(id, anchor: .center) }
+            }
         }
     }
 
@@ -153,14 +235,21 @@ struct CalendarView: View {
 
     private var dayCard: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(viewModel.selectedDate.month)月\(viewModel.selectedDate.day)日")
-                .font(AppFont.sectionTitle.font)
-                .foregroundStyle(AppColor.textStrong)
-                .frame(minHeight: AppSize.minimumTapTarget)
-                .accessibilityAddTraits(.isHeader)
+            // 文字が大きくて横に並ばないときは、縦に並べる。
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppSpacing.formInner) {
+                    dayTitle.fixedSize()
+                    Spacer(minLength: 0)
+                    addButton.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    dayTitle
+                    addButton
+                }
+            }
             if viewModel.selectedEvents.isEmpty {
                 Divider().overlay(AppColor.line)
-                Text("この日のWishはありません")
+                Text(viewModel.hidesSelectedEvents ? "絞り込みで隠れているWishがあります" : "この日のWishはありません")
                     .font(AppFont.caption.font)
                     .foregroundStyle(AppColor.textSub)
                     .frame(maxWidth: .infinity)
@@ -170,7 +259,7 @@ struct CalendarView: View {
                 Divider().overlay(AppColor.line)
                 CalendarEventRow(
                     event: event,
-                    bookTitle: viewModel.book(of: event.wish)?.title ?? "",
+                    bookTitle: viewModel.book(of: event.wish)?.singleLineTitle ?? "",
                     photo: viewModel.photo(of: event),
                     photoClient: dependencies.photoClient
                 ) {
@@ -182,6 +271,29 @@ struct CalendarView: View {
         .padding(.horizontal, AppSpacing.cardPadding)
         .padding(.vertical, AppSpacing.formInner)
         .modifier(CalendarCard())
+    }
+
+    private var dayTitle: some View {
+        Text("\(viewModel.selectedDate.month)月\(viewModel.selectedDate.day)日")
+            .font(AppFont.sectionTitle.font)
+            .foregroundStyle(AppColor.textStrong)
+            .frame(minHeight: AppSize.minimumTapTarget)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// 追加先の本がないときは出さない。
+    @ViewBuilder
+    private var addButton: some View {
+        if !viewModel.availableBooks.isEmpty {
+            Button(action: viewModel.startAdding) {
+                Label("この日にWishを追加", systemImage: "plus")
+                    .font(AppFont.chip.font)
+                    .foregroundStyle(AppColor.accentText)
+                    .frame(minHeight: AppSize.minimumTapTarget)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
 
@@ -227,7 +339,7 @@ private struct CalendarEventRow: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(event.wish.title)
-        .accessibilityValue("\(event.kind.name)、\(bookTitle.replacing("\n", with: ""))")
+        .accessibilityValue("\(event.kind.name)、\(bookTitle)")
         .accessibilityHint(event.wish.isCompleted ? "思い出を開きます" : "編集します")
         .accessibilityAddTraits(.isButton)
     }
@@ -251,7 +363,7 @@ private struct CalendarEventRow: View {
                 .font(AppFont.itemTitle.font)
                 .foregroundStyle(AppColor.textStrong)
                 .lineLimit(lineLimit)
-            Text(bookTitle.replacing("\n", with: ""))
+            Text(bookTitle)
                 .font(AppFont.caption.font)
                 .foregroundStyle(AppColor.textSub)
                 .lineLimit(1)
