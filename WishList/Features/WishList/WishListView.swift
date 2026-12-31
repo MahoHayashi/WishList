@@ -9,6 +9,9 @@ struct WishListView: View {
 
     @State private var isAddingWish = false
     @State private var isAddingCategory = false
+    @State private var isManagingCategories = false
+    @State private var renamingCategory: Category?
+    @State private var deletingCategory: Category?
     @State private var editingWish: Wish?
     @State private var openedMemory: OpenedMemory?
     /// 追加したばかりのカテゴリ。チップに並んだら、見える位置まで動かす。
@@ -85,8 +88,8 @@ struct WishListView: View {
             )
         }
         .sheet(isPresented: $isAddingCategory) {
-            CategoryAddView(
-                viewModel: CategoryAddViewModel(
+            CategoryFormView(
+                viewModel: CategoryFormViewModel(
                     bookID: bookID,
                     sortIndex: viewModel.nextCategorySortIndex,
                     categoryClient: dependencies.categoryClient
@@ -95,6 +98,15 @@ struct WishListView: View {
                 addedCategoryID = $0
             }
         }
+        .sheet(isPresented: $isManagingCategories) {
+            CategoryListView(viewModel: viewModel, categoryClient: dependencies.categoryClient)
+        }
+        .sheet(item: $renamingCategory) { category in
+            CategoryFormView(
+                viewModel: CategoryFormViewModel(editing: category, categoryClient: dependencies.categoryClient)
+            )
+        }
+        .categoryDeletion(of: $deletingCategory, viewModel: viewModel)
         .sheet(item: $editingWish) { wish in
             editor(for: wish)
         }
@@ -184,6 +196,7 @@ struct WishListView: View {
         Menu {
             Button("Wishを追加", systemImage: "star") { isAddingWish = true }
             Button("カテゴリを追加", systemImage: "tag") { isAddingCategory = true }
+            Button("カテゴリを編集", systemImage: "pencil") { isManagingCategories = true }
         } label: {
             Label("追加", systemImage: "plus")
         }
@@ -273,6 +286,12 @@ struct WishListView: View {
                     selectedColor: theme.cover
                 ) {
                     viewModel.select(categoryID: category.id)
+                }
+                .contextMenu {
+                    Button("名前を変更", systemImage: "pencil") { renamingCategory = category }
+                    if !category.isOther {
+                        Button("削除", systemImage: "trash", role: .destructive) { deletingCategory = category }
+                    }
                 }
             }
         }

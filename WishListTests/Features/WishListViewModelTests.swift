@@ -39,7 +39,7 @@ struct WishListViewModelTests {
         return WishListViewModel(
             bookID: bookID,
             wishClient: wishClient,
-            categoryClient: CategoryClient(observe: { _ in stream(categories) }, save: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
+            categoryClient: CategoryClient(observe: { _ in stream(categories) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
         )
     }
 
@@ -90,7 +90,7 @@ struct WishListViewModelTests {
         let (updates, continuation) = AsyncThrowingStream.makeStream(of: [Wish].self)
         var wishClient = WishClient.preview([])
         wishClient.observe = { _ in updates }
-        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
         let wishes = try makeWishes(13)
         let observation = Task { await viewModel.observe() }
         continuation.yield(wishes)
@@ -124,7 +124,7 @@ struct WishListViewModelTests {
         let (updates, continuation) = AsyncThrowingStream.makeStream(of: [WishList.Category].self)
         var wishClient = WishClient.preview([])
         wishClient.observe = { _ in stream([[]]) }
-        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in updates }, save: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in updates }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
         let observation = Task { await viewModel.observe() }
         continuation.yield(categories)
         while viewModel.phase == .loading { await Task.yield() }
@@ -222,7 +222,7 @@ struct WishListViewModelTests {
         let viewModel = WishListViewModel(
             bookID: bookID,
             wishClient: client,
-            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
+            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
         )
         await viewModel.observe()
         await viewModel.toggleCompletion(wishID: wishes[0].id)
@@ -273,7 +273,7 @@ struct WishListViewModelTests {
         let viewModel = WishListViewModel(
             bookID: bookID,
             wishClient: wishClient,
-            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }),
+            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }),
             memoryClient: MemoryClient(observe: { _ in stream([memories]) }, save: { _ in }),
             photoClient: .preview
         )
@@ -281,5 +281,20 @@ struct WishListViewModelTests {
         #expect(viewModel.memory(of: wishes[0]) == memories[0])
         #expect(viewModel.rowPhoto(of: wishes[0]) != nil)
         #expect(viewModel.rowPhoto(of: wishes[1]) == nil)
+    }
+
+    @Test func カテゴリごとのWishの数と移動先の名前が分かる() async throws {
+        var categories = try WishList.Category.presets(for: bookID)
+        let wishes = try makeWishes(3, category: categories[0])
+        let viewModel = makeViewModel(wishes: [wishes], categories: [categories])
+        #expect(viewModel.otherCategoryName == "Other")
+        await viewModel.observe()
+        #expect(viewModel.wishCount(in: categories[0]) == 3)
+        #expect(viewModel.wishCount(in: categories[1]) == 0)
+
+        try categories[7].rename(to: "その他")
+        let renamed = makeViewModel(wishes: [wishes], categories: [categories])
+        await renamed.observe()
+        #expect(renamed.otherCategoryName == "その他")
     }
 }

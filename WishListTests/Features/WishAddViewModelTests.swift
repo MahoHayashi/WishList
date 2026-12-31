@@ -101,14 +101,14 @@ struct WishAddViewModelTests {
 }
 
 @MainActor
-struct CategoryAddViewModelTests {
+struct CategoryFormViewModelTests {
     private let id = UUID()
     private let bookID = UUID()
 
-    private func makeViewModel(save: @escaping @Sendable (WishList.Category) async throws -> Void) -> CategoryAddViewModel {
+    private func makeViewModel(save: @escaping @Sendable (WishList.Category) async throws -> Void) -> CategoryFormViewModel {
         var client = CategoryClient.preview([])
         client.save = save
-        return CategoryAddViewModel(bookID: bookID, sortIndex: 8, categoryClient: client, makeID: { [id] in id })
+        return CategoryFormViewModel(bookID: bookID, sortIndex: 8, categoryClient: client, makeID: { [id] in id })
     }
 
     @Test func 名前の前後の空白を除いて保存する() async throws {
@@ -129,5 +129,20 @@ struct CategoryAddViewModelTests {
         #expect(await viewModel.save() == nil)
         #expect(viewModel.saveErrorMessage == DomainError.storage.localizedDescription)
         #expect(viewModel.name == "推し活")
+    }
+
+    @Test func 名前を変えても種類と並び順は変わらない() async throws {
+        let recorder = Recorder<WishList.Category>()
+        var client = CategoryClient.preview([])
+        client.save = { await recorder.record($0) }
+        var category = try WishList.Category.presets(for: bookID)[1]
+        let viewModel = CategoryFormViewModel(editing: category, categoryClient: client)
+        #expect(viewModel.isEditing)
+        #expect(viewModel.name == "Food")
+
+        viewModel.name = " ごはん "
+        #expect(await viewModel.save() == category.id)
+        try category.rename(to: "ごはん")
+        #expect(await recorder.values == [category])
     }
 }

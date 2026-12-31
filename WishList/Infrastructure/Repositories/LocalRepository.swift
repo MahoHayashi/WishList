@@ -235,6 +235,26 @@ actor LocalRepository {
         notify(.categories)
     }
 
+    func deleteCategory(id: UUID) throws(DomainError) {
+        try write {
+            guard let category = try first(#Predicate<CategoryRecord> { $0.id == id }) else { return }
+            let otherPreset = CategoryPreset.other.rawValue
+            guard category.preset != otherPreset else { throw DomainError.validation(.otherCategoryIsRequired) }
+
+            let bookID = category.bookID
+            guard let other = try first(#Predicate<CategoryRecord> { $0.bookID == bookID && $0.preset == otherPreset }) else {
+                throw DomainError.notFound
+            }
+            for wish in try fetch(FetchDescriptor<WishRecord>(predicate: #Predicate { $0.categoryID == id })) {
+                wish.categoryID = other.id
+            }
+            modelContext.delete(category)
+        }
+        // 先にWishを知らせる。逆にすると、消えたカテゴリの付いたWishが一瞬出てしまう。
+        notify(.wishes)
+        notify(.categories)
+    }
+
     // MARK: - 読み書きの共通部分
 
     private func fetch<Record: PersistentModel>(_ descriptor: FetchDescriptor<Record>) throws -> [Record] {
@@ -342,7 +362,8 @@ nonisolated extension CategoryClient {
     static func local(_ repository: LocalRepository) -> CategoryClient {
         CategoryClient(
             observe: { repository.observeCategories(bookID: $0) },
-            save: { try await repository.save($0) }
+            save: { try await repository.save($0) },
+            delete: { try await repository.deleteCategory(id: $0) }
         )
     }
 }

@@ -8,4 +8,7 @@ nonisolated struct CategoryClient: Sendable {
     /// 同じidのカテゴリがあれば更新し、なければ追加する。
     /// 本がないときは`DomainError.notFound`を投げる。
     var save: @Sendable (Category) async throws -> Void
+    /// 削除し、付いていたWishをOtherに移す。すでにないときは何もしない。
+    /// Otherには`ValidationError.otherCategoryIsRequired`を投げる。
+    var delete: @Sendable (_ categoryID: UUID) async throws -> Void
 }
