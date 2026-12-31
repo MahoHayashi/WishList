@@ -181,6 +181,46 @@ final class WishListUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Trip"].waitForExistence(timeout: 5))
     }
 
+    /// カレンダーで本を選んでWishを追加すると、その本のWishListにも入ること。
+    @MainActor
+    func testAddWishFromCalendar() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-inMemoryStore"]
+        app.launch()
+        for title in ["Trip", "Food trip"] {
+            app.buttons["本を作る"].firstMatch.tap()
+            let titleField = app.textFields["本のタイトル、必須"]
+            XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+            titleField.tap()
+            titleField.typeText("\(title)\n")
+            app.buttons["完了"].firstMatch.tap()
+            XCTAssertTrue(titleField.waitForNonExistence(timeout: 5))
+        }
+
+        app.tabBars.buttons["Calendar"].tap()
+        XCTAssertTrue(app.buttons["この日にWishを追加"].waitForExistence(timeout: 5))
+        app.buttons["この日にWishを追加"].tap()
+        let wishField = app.textFields["叶えたいこと、必須"]
+        XCTAssertTrue(wishField.waitForExistence(timeout: 5))
+        wishField.tap()
+        wishField.typeText("Sea\n")
+        XCTAssertFalse(app.buttons["保存"].isEnabled)
+        app.buttons["追加する本、必須"].tap()
+        // シートの後ろにも、同じ名前の絞り込みのチップがある。見出しより下にあるメニューの項目を押す。
+        let sheetTop = app.staticTexts["Wishを追加"].firstMatch.frame.maxY
+        XCTAssertTrue(app.buttons["Food trip"].firstMatch.waitForExistence(timeout: 5))
+        let menuItem = app.buttons.matching(identifier: "Food trip").allElementsBoundByIndex.first { $0.frame.minY > sheetTop }
+        try XCTUnwrap(menuItem).tap()
+        app.buttons["保存"].tap()
+        XCTAssertTrue(wishField.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Sea"].waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["Home"].tap()
+        app.buttons["Food trip"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["1個中0個達成"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Sea"].exists)
+    }
+
     @MainActor
     func testLaunchPerformance() throws {
         // This measures how long it takes to launch your application.

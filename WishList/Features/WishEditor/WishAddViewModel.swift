@@ -14,8 +14,9 @@ final class WishAddViewModel {
     var saveErrorMessage: String?
     private(set) var isSaving = false
 
-    private let bookID: UUID
-    private let sortIndex: Int
+    /// 追加する本。`nil`のときは、選ぶまで保存できない。
+    private(set) var bookID: UUID?
+    private var sortIndex: Int
     private let wishClient: WishClient
     private let now: () -> Date
     private let makeID: () -> UUID
@@ -23,10 +24,12 @@ final class WishAddViewModel {
     /// - Parameters:
     ///   - categoryID: 最初に選んでおくカテゴリ。
     ///   - sortIndex: 追加するWishの並び順。
+    ///   - plannedDate: 予定日の初期値。`nil`のときは「指定なし」で始める。
     init(
-        bookID: UUID,
+        bookID: UUID?,
         categoryID: UUID?,
         sortIndex: Int,
+        plannedDate: LocalDate? = nil,
         wishClient: WishClient,
         timeZone: TimeZone = .current,
         now: @escaping () -> Date = { .now },
@@ -38,11 +41,19 @@ final class WishAddViewModel {
         self.wishClient = wishClient
         self.now = now
         self.makeID = makeID
-        date = LocalDate(now(), in: timeZone)
+        date = plannedDate ?? LocalDate(now(), in: timeZone)
+        dateKind = plannedDate == nil ? .none : .planned
     }
 
     var canSave: Bool {
-        !isSaving && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !isSaving && bookID != nil && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// 追加する本を変える。カテゴリは本ごとに違うので、未選択に戻す。
+    func move(to bookID: UUID, sortIndex: Int) {
+        self.bookID = bookID
+        self.sortIndex = sortIndex
+        categoryID = nil
     }
 
     /// 選んでいるカテゴリをもう一度押すと、未選択に戻す。
@@ -53,7 +64,7 @@ final class WishAddViewModel {
     /// Wishを保存し、そのidを返す。保存できなかったときは`nil`を返し、理由を`saveErrorMessage`に入れる。
     func save() async -> UUID? {
         // 続けて押されても、同じWishを2つ作らない。
-        guard canSave else { return nil }
+        guard canSave, let bookID else { return nil }
         isSaving = true
         defer { isSaving = false }
 

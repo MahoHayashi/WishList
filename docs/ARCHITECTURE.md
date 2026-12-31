@@ -68,7 +68,7 @@ flowchart TD
 | 共有本・Wish | Firestore | SDKキャッシュを利用。SwiftDataへの二重書き込みは初期版で行わない |
 | 個人写真 | Application Support配下のファイル | DBには相対パス・メタデータのみ |
 | 共有写真 | Firebase Storage | Firestoreにオブジェクト参照を保持 |
-| 表示設定 | UserDefaultsまたはユーザー別設定DB | 共有本のアーカイブは他メンバーに影響させない |
+| 表示設定 | UserDefaultsまたはユーザー別設定DB。UserDefaultsの使用は`Resources/PrivacyInfo.xcprivacy`で申告する | 共有本のアーカイブは他メンバーに影響させない |
 | Bingo達成・Calendarイベント | Wishから導出 | 独立した編集可能な状態として保存しない |
 
 ## 4. ディレクトリ構成
@@ -296,7 +296,7 @@ BingoEngineは純粋なSwiftロジックとし、UIやDBから分離する。
 
 CalendarEventBuilderがWishから予定・期限・達成イベントを生成する。イベントIDはwishIDと種別の組み合わせ。独立したCalendar DBは設けない。
 
-`YearMonth`の計算で月末と曜日の配置を求め（端末の暦やタイムゾーンに左右されないようにするため）、SwiftUI LazyVGridで月表示する。月・本ID・種別フィルター・選択日をCalendarViewModelの状態で管理する。日付別イベントを辞書にまとめ、各セルで全Wishを繰り返し走査しない。写真はサムネイルのみ読み込む。日付タップからWishEditorにplannedDateを渡す。端末の標準カレンダーへの書き込みは初期仕様に含めない。
+`YearMonth`の計算で月末と曜日の配置を求め（端末の暦やタイムゾーンに左右されないようにするため）、SwiftUI LazyVGridで月表示する。月・本ID・種別フィルター・選択日をCalendarViewModelの状態で管理する。日付別イベントを辞書にまとめ、各セルで全Wishを繰り返し走査しない。写真はサムネイルのみ読み込む。絞り込みは`CalendarFilterClient`がUserDefaultsに保存する。「この日にWishを追加」は、本とカテゴリを扱う`CalendarWishAddViewModel`が、入力と保存を`WishAddViewModel`に任せる。端末の標準カレンダーへの書き込みは初期仕様に含めない。
 
 ## 11. 写真管理
 
