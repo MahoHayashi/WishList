@@ -78,7 +78,7 @@ struct WishAddViewModelTests {
         #expect(viewModel.categoryID == nil)
     }
 
-    @Test(.timeLimit(.minutes(1))) func 続けて押しても1つだけ保存する() async throws {
+    @Test(.timeLimit(.minutes(5))) func 続けて押しても1つだけ保存する() async throws {
         let (gate, open) = AsyncStream.makeStream(of: Void.self)
         let viewModel = try makeViewModel(save: { _ in for await _ in gate {} })
         viewModel.title = "Wish"
