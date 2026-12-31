@@ -193,7 +193,6 @@ struct BingoView: View {
                     Button("達成を取り消す", systemImage: "arrow.uturn.backward") { toggle(wishID) }
                 } else {
                     Button("達成にする", systemImage: "checkmark") { toggle(wishID) }
-                    Button("Wishを編集", systemImage: "pencil") { openedWish = OpenedWish(id: wishID) }
                 }
                 Button("別のWishに変える", systemImage: "arrow.left.arrow.right") {
                     openedCell = OpenedCell(cardID: card.id, position: position)

@@ -268,6 +268,8 @@ final class WishListUITests: XCTestCase {
         app.buttons["達成を取り消す"].tap()
         XCTAssertTrue(app.buttons["1行1列、Sea"].waitForExistence(timeout: 5))
         app.buttons["1行1列、Sea"].tap()
+        XCTAssertTrue(app.buttons["達成にする"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Wishを編集"].exists)
         app.buttons["マスから外す"].tap()
         XCTAssertTrue(app.buttons["1行1列、空きマス"].waitForExistence(timeout: 5))
 
