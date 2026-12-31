@@ -3,12 +3,16 @@ import SwiftUI
 /// Bingoの表。
 ///
 /// `result`を渡すと、達成したマスとそろったラインも描く。`tapCell`を渡すと、FREE以外のマスを押せる。
-struct BingoGrid: View {
+/// `cellMenu`も渡すと、Wishのあるマスは、押したときにメニューを出す。
+struct BingoGrid<CellMenu: View>: View {
     let card: BingoCard
     var result: BingoResult?
     /// 置いてあるWishのタイトル。
     let title: (_ wishID: UUID) -> String?
     var tapCell: ((_ position: Int) -> Void)?
+    /// めくっている間の画像に描くとき。メニューは画像にできないので、見た目だけを描く。
+    var isImage = false
+    var cellMenu: ((_ wishID: UUID, _ position: Int) -> CellMenu)?
 
     private var side: Int { card.size.rawValue }
     private var spacing: CGFloat { card.size == .three ? AppSpacing.bingoCell : AppSpacing.bingoCellDense }
@@ -46,15 +50,19 @@ struct BingoGrid: View {
             showsPlus: tapCell != nil,
             isInLine: isInLine(position)
         )
-        if let tapCell, position != card.freePosition {
+        if isImage || position == card.freePosition || tapCell == nil {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spokenLabel(at: position))
+        } else if let cellMenu, let wishID = card.wishIDs[position] {
+            Menu { cellMenu(wishID, position) } label: { content }
+                .buttonStyle(.plain)
+                .accessibilityLabel(spokenLabel(at: position))
+        } else if let tapCell {
             Button { tapCell(position) } label: { content }
                 .buttonStyle(.plain)
                 .accessibilityLabel(spokenLabel(at: position))
                 .accessibilityHint(card.wishIDs[position] == nil ? "Wishを選びます" : "Wishを変えるか、外します")
-        } else {
-            content
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(spokenLabel(at: position))
         }
     }
 
@@ -90,6 +98,17 @@ struct BingoGrid: View {
         case .wish(let title, let isCompleted): isCompleted ? [title, "達成済み"] : [title]
         }
         return ([place] + detail + line).joined(separator: "、")
+    }
+}
+
+extension BingoGrid where CellMenu == EmptyView {
+    init(
+        card: BingoCard,
+        result: BingoResult? = nil,
+        title: @escaping (_ wishID: UUID) -> String?,
+        tapCell: ((_ position: Int) -> Void)? = nil
+    ) {
+        self.init(card: card, result: result, title: title, tapCell: tapCell, isImage: false, cellMenu: nil)
     }
 }
 

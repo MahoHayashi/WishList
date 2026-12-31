@@ -6,6 +6,8 @@ struct WishListView: View {
     private let bookID: UUID
     private let theme: BookThemeColor
     private let dependencies: AppDependencies
+    private let editBook: () -> Void
+    private let trashBook: () -> Void
 
     @State private var isAddingWish = false
     @State private var isAddingCategory = false
@@ -29,7 +31,15 @@ struct WishListView: View {
     }
 
     /// 付箋で章を切り替えても絞り込みとページが残るよう、`viewModel`は本の画面が持つ。
-    init(book: WishBook, viewModel: WishListViewModel, dependencies: AppDependencies) {
+    init(
+        book: WishBook,
+        viewModel: WishListViewModel,
+        dependencies: AppDependencies,
+        editBook: @escaping () -> Void,
+        trashBook: @escaping () -> Void
+    ) {
+        self.editBook = editBook
+        self.trashBook = trashBook
         bookID = book.id
         theme = book.themeColor
         self.viewModel = viewModel
@@ -71,6 +81,7 @@ struct WishListView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { addMenu }
+            ToolbarItem(placement: .topBarTrailing) { bookMenu }
         }
         .sheet(isPresented: $isAddingWish) {
             WishAddView(
@@ -164,13 +175,22 @@ struct WishListView: View {
                 .padding(.trailing, AppSpacing.pageTrailing)
             if context.isImage { chipsImage } else { chips }
             wishes(onPage: context.index)
-            footer(context)
+            PageFooter(context: context, pageCount: viewModel.pages.count)
                 .padding(.leading, AppSpacing.pageLeading)
                 .padding(.trailing, AppSpacing.pageTrailing)
         }
         .padding(.top, 14)
         .padding(.bottom, 8)
         .pagePaper()
+    }
+
+    private var bookMenu: some View {
+        Menu {
+            Button("本を編集", systemImage: "pencil", action: editBook)
+            Button("ゴミ箱に入れる", systemImage: "trash", role: .destructive, action: trashBook)
+        } label: {
+            Label("本の操作", systemImage: "ellipsis")
+        }
     }
 
     private var addMenu: some View {
@@ -283,51 +303,5 @@ struct WishListView: View {
             .padding(.trailing, AppSpacing.pageTrailing)
             .frame(maxHeight: .infinity, alignment: .top)
         }
-    }
-
-    private func footer(_ context: PageTurnContext) -> some View {
-        // 文字が大きくて入らないときは、矢印だけにする。
-        ViewThatFits(in: .horizontal) {
-            footer(context, showsLabels: true)
-            footer(context, showsLabels: false)
-        }
-    }
-
-    private func footer(_ context: PageTurnContext, showsLabels: Bool) -> some View {
-        let page = context.index
-        return HStack(spacing: 0) {
-            pageButton("前のページ", systemImage: "chevron.left", isForward: false, context: context, showsLabel: showsLabels)
-            Spacer(minLength: 0)
-            Text("Page \(page + 1) / \(viewModel.pages.count)")
-                .font(AppFont.pageNumber.font)
-                .foregroundStyle(AppColor.text)
-                .lineLimit(1)
-                .fixedSize()
-                .accessibilityLabel("\(viewModel.pages.count)ページ中\(page + 1)ページ目")
-            Spacer(minLength: 0)
-            pageButton("次のページ", systemImage: "chevron.right", isForward: true, context: context, showsLabel: showsLabels)
-        }
-    }
-
-    private func pageButton(_ title: String, systemImage: String, isForward: Bool, context: PageTurnContext, showsLabel: Bool) -> some View {
-        let destination = context.index + (isForward ? 1 : -1)
-        let isEnabled = viewModel.pages.indices.contains(destination)
-        return Button {
-            context.turnPage(destination)
-        } label: {
-            HStack(spacing: 4) {
-                if !isForward { Image(systemName: systemImage) }
-                if showsLabel { Text(title).fixedSize() }
-                if isForward { Image(systemName: systemImage) }
-            }
-            .font(AppFont.chip.font)
-            .foregroundStyle(isEnabled ? AppColor.textStrong : AppColor.textSub.opacity(0.5))
-            .padding(.horizontal, 6)
-            .frame(minWidth: AppSize.minimumTapTarget, minHeight: AppSize.minimumTapTarget)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .accessibilityLabel(title)
     }
 }

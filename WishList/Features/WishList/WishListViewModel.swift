@@ -148,9 +148,7 @@ final class WishListViewModel {
         savingWishIDs.insert(wishID)
         defer { savingWishIDs.remove(wishID) }
 
-        let date = now()
-        wish.completedDate = wish.isCompleted ? nil : LocalDate(date, in: timeZone)
-        wish.updatedAt = date
+        wish.toggleCompletion(now: now(), timeZone: timeZone)
         do {
             try await wishClient.save(wish)
             guard wish.isCompleted else {
