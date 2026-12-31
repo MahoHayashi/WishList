@@ -44,6 +44,7 @@ struct BingoGrid: View {
             content: content(at: position),
             color: color(at: position),
             font: font,
+            checkSize: card.size == .three ? AppSize.bingoCheck : AppSize.bingoCheckDense,
             showsPlus: tapCell != nil,
             isInLine: isInLine(position)
         )
@@ -106,6 +107,7 @@ private struct BingoCell: View {
     let content: Content
     let color: Color
     let font: Font
+    let checkSize: CGFloat
     let showsPlus: Bool
     let isInLine: Bool
 
@@ -157,16 +159,16 @@ private struct BingoCell: View {
                 VStack(spacing: 3) {
                     if isCompleted {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(.system(size: checkSize / 2, weight: .bold))
                             .foregroundStyle(AppColor.textStrong)
-                            .frame(width: 18, height: 18)
+                            .frame(width: checkSize, height: checkSize)
                             .background(AppColor.sage, in: .circle)
                     }
                     Text(title)
                         .font(font)
                         .foregroundStyle(AppColor.textStrong)
                         .multilineTextAlignment(.center)
-                        .lineLimit(isCompleted ? 2 : 3)
+                        .lineLimit(3)
                         .minimumScaleFactor(0.8)
                 }
                 .padding(4)

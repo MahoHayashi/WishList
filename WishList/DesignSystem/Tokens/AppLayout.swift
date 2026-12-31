@@ -56,6 +56,11 @@ enum AppSize {
     /// 本の右側の付箋。選んでいるものは、少し外へ出す
     static let chapterTabWidth: CGFloat = 34
     static let chapterTabSelectedWidth: CGFloat = 38
+    /// Bingoの達成したマスのチェック。3×3と、それより細かいとき
+    static let bingoCheck: CGFloat = 20
+    static let bingoCheckDense: CGFloat = 15
+    /// Bingoの表の上の「2ライン達成」の行
+    static let bingoLineCountHeight: CGFloat = 30
     /// 未作成の画面に置くBingoの絵
     static let bingoIllustration: CGFloat = 206
     /// ナビゲーションの「完了」「保存」の幅

@@ -66,8 +66,8 @@ enum AppFont: CaseIterable {
         case .sectionTitle: 18
         case .bookNavigationTitle: 17
         case .input, .fieldValue: 16
-        case .button: 15
-        case .itemTitle, .pageNumber, .chapterTab: 14
+        case .button, .chapterTab: 15
+        case .itemTitle, .pageNumber: 14
         case .coverTitle, .chip, .bingoCellLarge: 13
         case .caption: 12
         case .tag, .coverPreviewTitle, .bingoCellMedium: 11

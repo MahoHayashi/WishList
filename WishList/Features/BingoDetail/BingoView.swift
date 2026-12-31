@@ -70,7 +70,7 @@ struct BingoView: View {
 
     private func board(_ card: BingoCard) -> some View {
         let result = viewModel.result(of: card)
-        return VStack(alignment: .leading, spacing: AppSpacing.cardPadding) {
+        return VStack(alignment: .leading, spacing: 0) {
             ChapterHeader(
                 title: "WishBingo",
                 progress: result.progress,
@@ -80,6 +80,7 @@ struct BingoView: View {
             Text(result.lines.isEmpty ? "まだそろったラインはありません" : "\(result.lines.count)ライン達成")
                 .font(AppFont.itemTitle.font)
                 .foregroundStyle(result.lines.isEmpty ? AppColor.textSub : AppColor.accentText)
+                .frame(minHeight: AppSize.bingoLineCountHeight, alignment: .leading)
             BingoGrid(card: card, result: result, title: viewModel.title(of:), photo: viewModel.photo(of:))
         }
     }
