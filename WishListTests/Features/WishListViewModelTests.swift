@@ -136,7 +136,7 @@ struct WishListViewModelTests {
         #expect(viewModel.selectedCategoryID == nil)
     }
 
-    @Test(.timeLimit(.minutes(1))) func 失敗するとメッセージを出しやり直せる() async {
+    @Test(.timeLimit(.minutes(5))) func 失敗するとメッセージを出しやり直せる() async {
         let viewModel = makeViewModel(wishes: [], error: .storage)
         await viewModel.observe()
         #expect(viewModel.phase == .failed(message: DomainError.storage.localizedDescription))

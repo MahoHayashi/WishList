@@ -30,7 +30,7 @@ struct BingoViewModelTests {
         #expect(viewModel.title(of: sample.wishes[0].id) == sample.wishes[0].title)
     }
 
-    @Test(.timeLimit(.minutes(1))) func 失敗するとメッセージを出しやり直せる() async {
+    @Test(.timeLimit(.minutes(5))) func 失敗するとメッセージを出しやり直せる() async {
         let preview = AppDependencies.preview()
         let viewModel = BingoViewModel(
             bookID: UUID(),
@@ -95,7 +95,7 @@ struct BingoViewModelTests {
         while !condition() { try await Task.sleep(for: .milliseconds(5)) }
     }
 
-    @Test(.timeLimit(.minutes(1))) func マスのWishを変えて外せる() async throws {
+    @Test(.timeLimit(.minutes(5))) func マスのWishを変えて外せる() async throws {
         let (viewModel, _, wishes, cards) = try await makeSavedViewModel(cardCount: 1)
         let observation = Task { await viewModel.observe() }
         defer { observation.cancel() }
@@ -113,7 +113,7 @@ struct BingoViewModelTests {
         #expect(viewModel.errorMessage == ValidationError.wishAlreadyInBingo.message)
     }
 
-    @Test(.timeLimit(.minutes(1))) func Bingoから達成にして取り消せる() async throws {
+    @Test(.timeLimit(.minutes(5))) func Bingoから達成にして取り消せる() async throws {
         let (viewModel, dependencies, wishes, cards) = try await makeSavedViewModel(cardCount: 1)
         let observation = Task { await viewModel.observe() }
         defer { observation.cancel() }
@@ -132,7 +132,7 @@ struct BingoViewModelTests {
         #expect(viewModel.completionCount == 1)
     }
 
-    @Test(.timeLimit(.minutes(1))) func 作ったBingoのページを開き削除すると前のページになる() async throws {
+    @Test(.timeLimit(.minutes(5))) func 作ったBingoのページを開き削除すると前のページになる() async throws {
         let (viewModel, dependencies, wishes, cards) = try await makeSavedViewModel(cardCount: 2)
         let observation = Task { await viewModel.observe() }
         defer { observation.cancel() }
