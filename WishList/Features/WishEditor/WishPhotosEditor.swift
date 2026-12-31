@@ -51,24 +51,8 @@ struct WishPhotosEditor: View {
             maxSelectionCount: viewModel.memory.remainingPhotoCount,
             selectionBehavior: .ordered,
             matching: .images
-        ) {
-            VStack(spacing: 4) {
-                if viewModel.isAddingPhotos {
-                    ProgressView()
-                } else {
-                    Image(systemName: "plus")
-                    Text("追加").font(AppFont.tag.font)
-                }
-            }
-            .foregroundStyle(AppColor.accentText)
-            .frame(width: AppSize.photoThumbnail, height: AppSize.photoThumbnail)
-            .background(AppColor.background, in: .rect(cornerRadius: AppRadius.input))
-            .overlay {
-                RoundedRectangle(cornerRadius: AppRadius.input)
-                    .strokeBorder(AppColor.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-            }
-            .contentShape(.rect)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        ) { [isAdding = viewModel.isAddingPhotos] in
+            AddPhotoLabel(isAdding: isAdding)
         }
         .buttonStyle(.plain)
         .disabled(viewModel.isAddingPhotos)
@@ -104,5 +88,35 @@ struct WishPhotosEditor: View {
         }
         .accessibilityLabel("写真\(index + 1)")
         .accessibilityValue(isRepresentative ? "代表の写真" : "")
+    }
+}
+
+/// 「写真を追加」のボタンの見た目。
+private struct AddPhotoLabel: View {
+    let isAdding: Bool
+
+    /// `PhotosPicker`は、ラベルをメインの外でも作れる前提になっている。
+    nonisolated init(isAdding: Bool) {
+        self.isAdding = isAdding
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if isAdding {
+                ProgressView()
+            } else {
+                Image(systemName: "plus")
+                Text("追加").font(AppFont.tag.font)
+            }
+        }
+        .foregroundStyle(AppColor.accentText)
+        .frame(width: AppSize.photoThumbnail, height: AppSize.photoThumbnail)
+        .background(AppColor.background, in: .rect(cornerRadius: AppRadius.input))
+        .overlay {
+            RoundedRectangle(cornerRadius: AppRadius.input)
+                .strokeBorder(AppColor.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+        }
+        .contentShape(.rect)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
