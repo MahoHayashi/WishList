@@ -38,12 +38,20 @@ final class BingoListViewModel {
     private let bookClient: BookClient
     private let bingoClient: BingoClient
     private let wishClient: WishClient
+    private let sortPreferenceClient: SortPreferenceClient
+    private let now: () -> Date
+    private var preference: SortPreference
 
     init(
         bookClient: BookClient,
         bingoClient: BingoClient,
-        wishClient: WishClient
+        wishClient: WishClient,
+        sortPreferenceClient: SortPreferenceClient,
+        now: @escaping () -> Date = { .now }
     ) {
+        self.sortPreferenceClient = sortPreferenceClient
+        self.now = now
+        preference = sortPreferenceClient.load()
         self.bookClient = bookClient
         self.bingoClient = bingoClient
         self.wishClient = wishClient
@@ -52,7 +60,8 @@ final class BingoListViewModel {
     /// 本棚と同じ本の順。同じ本の中では作った順。共有の本のBingoは含まない。
     var items: [Item] {
         let cardsByBook = Dictionary(grouping: cards ?? [], by: \.bookID)
-        return (books ?? []).filter { $0.type == .personal }.flatMap { book in
+        let personalBooks = (books ?? []).filter { $0.type == .personal }
+        return preference.sorted(personalBooks, by: preference.bookOrder).flatMap { book in
             (cardsByBook[book.id] ?? []).enumerated().map { index, card in
                 Item(
                     card: card,
@@ -69,10 +78,22 @@ final class BingoListViewModel {
         books?.first { $0.id == id }
     }
 
+    /// 本を開いたことを残す。一覧の順は、戻ってきたときに変える。
+    func markOpened(bookID: UUID) {
+        sortPreferenceClient.update { $0.openedAt[bookID] = now() }
+    }
+
+    /// 一覧が画面に出るたびに呼ぶ。本棚で変えた並び順に合わせる。
+    func reloadPreference() {
+        let latest = sortPreferenceClient.load()
+        if latest != preference { preference = latest }
+    }
+
     /// 本を、中のWishや写真ごと削除する。元には戻せない。
     func delete(_ book: WishBook) async {
         do {
             try await bookClient.delete(book.id)
+            preference = sortPreferenceClient.update { $0.remove(bookID: book.id) }
         } catch {
             deleteErrorMessage = error.localizedDescription
         }

@@ -12,6 +12,7 @@ struct WishListView: View {
     @State private var isAddingWish = false
     @State private var isAddingCategory = false
     @State private var isManagingCategories = false
+    @State private var isReordering = false
     @State private var renamingCategory: Category?
     @State private var deletingCategory: Category?
     @State private var openedWish: OpenedWish?
@@ -115,6 +116,17 @@ struct WishListView: View {
                 viewModel: CategoryFormViewModel(editing: category, categoryClient: dependencies.categoryClient)
             )
         }
+        .sheet(isPresented: $isReordering) {
+            ReorderSheet(title: "Wishの順番", items: viewModel.manuallySortedWishes, name: \.title, save: viewModel.reorder) { wish in
+                HStack(spacing: AppSpacing.formInner) {
+                    Image(systemName: wish.isCompleted ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(wish.isCompleted ? AppColor.sage : AppColor.checkRing)
+                    Text(wish.title)
+                        .font(AppFont.itemTitle.font)
+                        .foregroundStyle(AppColor.textStrong)
+                }
+            }
+        }
         .categoryDeletion(of: $deletingCategory, viewModel: viewModel)
         .sheet(item: $openedWish) { opened in
             // idから引くことで、編集した内容がすぐに反映される。
@@ -184,6 +196,14 @@ struct WishListView: View {
 
     private var bookMenu: some View {
         Menu {
+            Menu {
+                SortOptions(
+                    selection: viewModel.sortOrder, select: viewModel.setSortOrder, editManualOrder: { isReordering = true }
+                )
+            } label: {
+                Label("並び替え", systemImage: "line.3.horizontal.decrease")
+                Text(viewModel.sortOrder.displayName)
+            }
             Button("本を編集", systemImage: "pencil", action: editBook)
             Button("削除する", systemImage: "trash", role: .destructive, action: deleteBook)
         } label: {

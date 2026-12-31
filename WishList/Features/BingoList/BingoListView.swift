@@ -11,14 +11,18 @@ struct BingoListView: View {
     @State private var viewModel: BingoListViewModel
     @State private var opened: OpenedCard?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var isShowingProfile = false
     private let dependencies: AppDependencies
+    private let profileViewModel: ProfileViewModel
 
-    init(dependencies: AppDependencies) {
+    init(dependencies: AppDependencies, profileViewModel: ProfileViewModel) {
+        self.profileViewModel = profileViewModel
         self.dependencies = dependencies
         _viewModel = State(initialValue: BingoListViewModel(
             bookClient: dependencies.bookClient,
             bingoClient: dependencies.bingoClient,
-            wishClient: dependencies.wishClient
+            wishClient: dependencies.wishClient,
+            sortPreferenceClient: dependencies.sortPreferenceClient
         ))
     }
 
@@ -26,6 +30,10 @@ struct BingoListView: View {
         NavigationStack {
             list
                 .toolbar(.hidden, for: .navigationBar)
+                .onAppear(perform: viewModel.reloadPreference)
+                .profileDestination(
+                    isPresented: $isShowingProfile, viewModel: profileViewModel, photoClient: dependencies.photoClient
+                )
                 .navigationDestination(item: $opened) { opened in
                     // idから引くことで、本を編集したときに開いている画面にも反映される。
                     if let book = viewModel.book(id: opened.bookID) {
@@ -61,12 +69,15 @@ struct BingoListView: View {
         }
         // スクロールした内容が、時刻や電池の表示と重ならないようにする。
         .topBar {
-            Text("Bingo")
-                .font(AppFont.screenTitle.font)
-                .foregroundStyle(AppColor.textStrong)
-                .frame(maxWidth: .infinity, minHeight: AppSize.minimumTapTarget, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, AppSpacing.screenHorizontal)
+            HStack {
+                Text("Bingo")
+                    .font(AppFont.screenTitle.font)
+                    .foregroundStyle(AppColor.textStrong)
+                    .frame(maxWidth: .infinity, minHeight: AppSize.minimumTapTarget, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                AvatarButton(viewModel: profileViewModel) { isShowingProfile = true }
+            }
+            .padding(.horizontal, AppSpacing.screenHorizontal)
         }
         .background(AppColor.background)
     }
@@ -93,6 +104,7 @@ struct BingoListView: View {
             LazyVGrid(columns: columns, spacing: AppSpacing.bingoCardRow) {
                 ForEach(viewModel.items) { item in
                     Button {
+                        viewModel.markOpened(bookID: item.book.id)
                         opened = OpenedCard(cardID: item.card.id, bookID: item.book.id)
                     } label: {
                         BingoSummaryCard(item: item)
@@ -125,16 +137,8 @@ private struct BingoSummaryCard: View {
         VStack(alignment: .leading, spacing: AppSpacing.cardGap) {
             BingoGrid(mini: item.card, result: item.result)
             HStack(alignment: .top, spacing: AppSpacing.formInner) {
-                UnevenRoundedRectangle(
-                    topLeadingRadius: 2, bottomLeadingRadius: 2, bottomTrailingRadius: 4, topTrailingRadius: 4
-                )
-                .fill(item.book.themeColor.cover)
-                .overlay(alignment: .leading) {
-                    Rectangle().fill(item.book.themeColor.spine).frame(width: 4)
-                }
-                .clipShape(.rect(cornerRadius: 2))
-                .frame(width: AppSize.bookMark.width, height: AppSize.bookMark.height)
-                .padding(.top, 2)
+                BookColorMark(theme: item.book.themeColor)
+                    .padding(.top, 2)
                 Text(title)
                     .font(AppFont.bingoCardTitle.font)
                     .foregroundStyle(AppColor.textStrong)
@@ -221,15 +225,19 @@ private struct BingoListPreview: View {
         let samples = books.enumerated().flatMap { index, book in
             (index == 0 ? [BingoSize.three, .five] : [.four]).map { BingoCard.sample(size: $0, bookID: book.id) }
         }
-        BingoListView(dependencies: .preview(
+        let dependencies = AppDependencies.preview(
             books: books, wishes: samples.flatMap(\.wishes), bingoCards: samples.map(\.card)
-        ))
+        )
+        BingoListView(dependencies: dependencies, profileViewModel: ProfileViewModel(dependencies: dependencies))
     }
 }
 
 #Preview("一覧") { BingoListPreview() }
 
-#Preview("ないとき") { BingoListView(dependencies: .preview(books: WishBook.samples)) }
+#Preview("ないとき") {
+    let dependencies = AppDependencies.preview(books: WishBook.samples)
+    BingoListView(dependencies: dependencies, profileViewModel: ProfileViewModel(dependencies: dependencies))
+}
 
 #Preview("文字サイズ最大") { BingoListPreview().dynamicTypeSize(.accessibility5) }
 #endif

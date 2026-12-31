@@ -15,7 +15,7 @@ struct BingoListViewModelTests {
         )
     }
 
-    private func makeViewModel(books: [WishBook], cards: [BingoCard], wishes: [Wish]) -> BingoListViewModel {
+    private func makeViewModel(books: [WishBook], cards: [BingoCard], wishes: [Wish], sortPreferenceClient: SortPreferenceClient = .inMemory()) -> BingoListViewModel {
         BingoListViewModel(
             bookClient: BookClient(
                 observe: { stream(books) }, save: { _ in }, delete: { _ in }
@@ -24,8 +24,9 @@ struct BingoListViewModelTests {
                 observeAll: { stream(cards) }, observe: { _ in stream([]) }, save: { _ in }, delete: { _ in }
             ),
             wishClient: WishClient(
-                observeAll: { stream(wishes) }, observe: { _ in stream([]) }, save: { _ in }, delete: { _ in }
-            )
+                observeAll: { stream(wishes) }, observe: { _ in stream([]) }, save: { _ in }, reorder: { _, _ in }, delete: { _ in }
+            ),
+            sortPreferenceClient: sortPreferenceClient
         )
     }
 
@@ -83,7 +84,8 @@ struct BingoListViewModelTests {
                 observe: { _ in AsyncThrowingStream { $0.finish() } },
                 save: { _ in }, delete: { _ in }
             ),
-            wishClient: preview.wishClient
+            wishClient: preview.wishClient,
+            sortPreferenceClient: .inMemory()
         )
         await viewModel.observe()
         #expect(viewModel.phase == .failed(message: DomainError.storage.localizedDescription))
@@ -100,9 +102,24 @@ struct BingoListViewModelTests {
                 delete: { _ in throw DomainError.storage }
             ),
             bingoClient: preview.bingoClient,
-            wishClient: preview.wishClient
+            wishClient: preview.wishClient,
+            sortPreferenceClient: .inMemory()
         )
         await viewModel.delete(try makeBook("本"))
         #expect(viewModel.deleteErrorMessage == DomainError.storage.localizedDescription)
+    }
+
+    @Test func 本棚で選んだ並び順に合わせる() async throws {
+        let books = [try makeBook("B"), try makeBook("A")]
+        let samples = books.map { BingoCard.sample(size: .three, bookID: $0.id) }
+        let preferences = SortPreferenceClient.inMemory()
+        let viewModel = makeViewModel(
+            books: books, cards: samples.map(\.card), wishes: samples.flatMap(\.wishes), sortPreferenceClient: preferences
+        )
+        await viewModel.observe()
+        #expect(viewModel.items.map(\.book.title) == ["B", "A"])
+        preferences.update { $0.bookOrder = .title }
+        viewModel.reloadPreference()
+        #expect(viewModel.items.map(\.book.title) == ["A", "B"])
     }
 }

@@ -34,7 +34,8 @@ struct BookDetailView: View {
             wishClient: dependencies.wishClient,
             categoryClient: dependencies.categoryClient,
             memoryClient: dependencies.memoryClient,
-            photoClient: dependencies.photoClient
+            photoClient: dependencies.photoClient,
+            sortPreferenceClient: dependencies.sortPreferenceClient
         ))
     }
 
@@ -62,7 +63,7 @@ struct BookDetailView: View {
         .background(AppColor.background)
         .navigationTitle(book.title)
         .navigationBarTitleDisplayMode(.inline)
-        .modifier(BackButtonWithoutTitle())
+        .backButtonWithoutTitle()
         .fullScreenCover(isPresented: $isEditing) {
             BookCreationView(editing: book, bookClient: dependencies.bookClient)
         }
@@ -92,7 +93,11 @@ struct BookDetailView: View {
     }
 }
 
-/// 戻るボタンに前の画面の名前を付けず、矢印だけにする。
+extension View {
+    /// 戻るボタンに前の画面の名前を付けず、矢印だけにする。
+    func backButtonWithoutTitle() -> some View { modifier(BackButtonWithoutTitle()) }
+}
+
 private struct BackButtonWithoutTitle: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {

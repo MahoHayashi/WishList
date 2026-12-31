@@ -237,4 +237,22 @@ struct LocalRepositoryWishTests {
             try await current(wishes.observeAll())
         }
     }
+
+    @Test func 手動の順番を決めるとその本だけ並び替わる() async throws {
+        let clients = try await makeClients()
+        let book = try makeBook()
+        let other = try makeBook()
+        for book in [book, other] { try await clients.books.save(book) }
+        let wishes = try (0..<4).map { try makeWish(in: book, "Wish\($0)", sortIndex: $0) }
+        let otherWish = try makeWish(in: other, sortIndex: 3)
+        for wish in wishes + [otherWish] { try await clients.wishes.save(wish) }
+
+        // 画面を開いた後に増えたWish（0番）は、最後に並ぶ。
+        try await clients.wishes.reorder(book.id, [wishes[3].id, wishes[1].id, wishes[2].id])
+        let reordered = try await current(clients.wishes.observe(book.id))
+        #expect(reordered.map(\.id) == [wishes[3], wishes[1], wishes[2], wishes[0]].map(\.id))
+        #expect(reordered.map(\.sortIndex) == [0, 1, 2, 3])
+        #expect(try await current(clients.wishes.observe(other.id)) == [otherWish])
+        #expect(try await current(clients.categories.observeAll()).count == CategoryPreset.allCases.count * 2)
+    }
 }

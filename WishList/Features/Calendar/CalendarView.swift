@@ -4,9 +4,12 @@ import SwiftUI
 struct CalendarView: View {
     @State private var viewModel: CalendarViewModel
     @Environment(\.scenePhase) private var scenePhase
+    @State private var isShowingProfile = false
     private let dependencies: AppDependencies
+    private let profileViewModel: ProfileViewModel
 
-    init(dependencies: AppDependencies) {
+    init(dependencies: AppDependencies, profileViewModel: ProfileViewModel) {
+        self.profileViewModel = profileViewModel
         self.dependencies = dependencies
         _viewModel = State(initialValue: CalendarViewModel(
             bookClient: dependencies.bookClient,
@@ -18,8 +21,24 @@ struct CalendarView: View {
     }
 
     var body: some View {
+        NavigationStack {
+            calendar
+                .toolbar(.hidden, for: .navigationBar)
+                .profileDestination(
+                    isPresented: $isShowingProfile, viewModel: profileViewModel, photoClient: dependencies.photoClient
+                )
+        }
+        .tint(AppColor.textStrong)
+        // プロフィールを開いている間も変更を受け取れるよう、NavigationStackの外側に付ける。
+        .task(id: viewModel.attempt) { await viewModel.observe() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { viewModel.refreshToday() }
+        }
+    }
+
+    private var calendar: some View {
         @Bindable var viewModel = viewModel
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: AppSpacing.cardGap) {
                 content
             }
@@ -37,6 +56,7 @@ struct CalendarView: View {
                     .frame(maxWidth: .infinity, minHeight: AppSize.minimumTapTarget, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                 kindMenu
+                AvatarButton(viewModel: profileViewModel) { isShowingProfile = true }
             }
             .padding(.horizontal, AppSpacing.screenHorizontal)
         }
@@ -79,10 +99,6 @@ struct CalendarView: View {
             Button("OK") {}
         } message: {
             Text(viewModel.openErrorMessage ?? "")
-        }
-        .task(id: viewModel.attempt) { await viewModel.observe() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { viewModel.refreshToday() }
         }
     }
 
@@ -408,14 +424,20 @@ private struct CalendarPreview: View {
     var body: some View {
         if let book = WishBook.samples.first {
             let wishes = Wish.calendarSamples(for: book, today: LocalDate(.now, in: .current))
-            CalendarView(dependencies: .preview(books: [book], wishes: wishes, memories: WishMemory.samples(for: wishes)))
+            let dependencies = AppDependencies.preview(
+                books: [book], wishes: wishes, memories: WishMemory.samples(for: wishes)
+            )
+            CalendarView(dependencies: dependencies, profileViewModel: ProfileViewModel(dependencies: dependencies))
         }
     }
 }
 
 #Preview("Wishがあるとき") { CalendarPreview() }
 
-#Preview("本がないとき") { CalendarView(dependencies: .preview()) }
+#Preview("本がないとき") {
+    let dependencies = AppDependencies.preview()
+    CalendarView(dependencies: dependencies, profileViewModel: ProfileViewModel(dependencies: dependencies))
+}
 
 #Preview("文字サイズ最大") { CalendarPreview().dynamicTypeSize(.accessibility5) }
 #endif

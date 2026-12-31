@@ -10,6 +10,8 @@ nonisolated struct AppDependencies: Sendable {
     let bingoClient: BingoClient
     let photoClient: PhotoClient
     let calendarFilterClient: CalendarFilterClient
+    let sortPreferenceClient: SortPreferenceClient
+    let profileClient: ProfileClient
 
     /// 本番用。データベースを開くのに時間がかかることがあるため、メインの外で行う。
     @concurrent
@@ -19,11 +21,15 @@ nonisolated struct AppDependencies: Sendable {
             let repository = await LocalRepository.make(container: container)
             let photoStore = try makePhotoStore()
             // 追加の途中で閉じられた写真などを片付ける。画面を出す前なので、使っている写真は消えない。
-            await photoStore.removeFiles(except: try await repository.allPhotos())
+            let profileClient = profileClient
+            let usedPhotos = try await repository.allPhotos() + [profileClient.load().photo].compactMap(\.self)
+            await photoStore.removeFiles(except: usedPhotos)
             return AppDependencies(
                 repository: repository,
                 photoStore: photoStore,
-                calendarFilterClient: calendarFilterClient
+                calendarFilterClient: calendarFilterClient,
+                sortPreferenceClient: sortPreferenceClient,
+                profileClient: profileClient
             )
         } catch {
             Logger(subsystem: "app.hayashi.mapoko.WishList", category: "AppDependencies")
@@ -50,6 +56,20 @@ nonisolated struct AppDependencies: Sendable {
         return .local()
     }
 
+    private static var sortPreferenceClient: SortPreferenceClient {
+        #if DEBUG
+        if case .inMemory = storeLocation { return .inMemory() }
+        #endif
+        return .local()
+    }
+
+    private static var profileClient: ProfileClient {
+        #if DEBUG
+        if case .inMemory = storeLocation { return .inMemory() }
+        #endif
+        return .local()
+    }
+
     private static var storeLocation: LocalStore.Location {
         #if DEBUG
         // UIテストが、端末に残っている本に左右されないようにする。
@@ -60,7 +80,13 @@ nonisolated struct AppDependencies: Sendable {
 }
 
 nonisolated extension AppDependencies {
-    init(repository: LocalRepository, photoStore: PhotoStore, calendarFilterClient: CalendarFilterClient) {
+    init(
+        repository: LocalRepository,
+        photoStore: PhotoStore,
+        calendarFilterClient: CalendarFilterClient,
+        sortPreferenceClient: SortPreferenceClient,
+        profileClient: ProfileClient
+    ) {
         self.init(
             bookClient: .local(repository, photoStore: photoStore),
             wishClient: .local(repository, photoStore: photoStore),
@@ -68,7 +94,9 @@ nonisolated extension AppDependencies {
             memoryClient: .local(repository, photoStore: photoStore),
             bingoClient: .local(repository),
             photoClient: .local(photoStore),
-            calendarFilterClient: calendarFilterClient
+            calendarFilterClient: calendarFilterClient,
+            sortPreferenceClient: sortPreferenceClient,
+            profileClient: profileClient
         )
     }
 }

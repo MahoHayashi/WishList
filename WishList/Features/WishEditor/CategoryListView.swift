@@ -141,7 +141,7 @@ private struct CategoryListPreview: View {
         client = .preview(categories)
         _viewModel = State(initialValue: WishListViewModel(
             bookID: bookID, wishClient: .preview(wishes), categoryClient: client,
-            memoryClient: .preview([]), photoClient: .preview
+            memoryClient: .preview([]), photoClient: .preview, sortPreferenceClient: .inMemory()
         ))
     }
 

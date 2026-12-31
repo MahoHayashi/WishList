@@ -65,7 +65,7 @@ struct BookDecorationPicker: View {
     }
 }
 
-private extension View {
+extension View {
     /// 選択中を示す輪。色だけでなく形でも伝える。
     func selectionRing(_ isSelected: Bool, gap: CGFloat) -> some View {
         overlay {

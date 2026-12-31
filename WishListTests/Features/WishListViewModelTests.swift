@@ -6,7 +6,7 @@ import Testing
 struct WishListViewModelTests {
     private let bookID = UUID()
 
-    private func makeWishes(_ count: Int, category: WishList.Category? = nil, completed: Int = 0) throws -> [Wish] {
+    private func makeWishes(_ count: Int, category: WishList.Category? = nil, completed: Int = 0, firstIndex: Int = 0) throws -> [Wish] {
         try (0..<count).map { index in
             try Wish(
                 id: UUID(),
@@ -14,7 +14,7 @@ struct WishListViewModelTests {
                 title: "Wish\(index)",
                 categoryID: category?.id,
                 completedDate: index < completed ? LocalDate(year: 2026, month: 12, day: 6) : nil,
-                sortIndex: index,
+                sortIndex: firstIndex + index,
                 createdAt: Date(timeIntervalSince1970: 0),
                 updatedAt: Date(timeIntervalSince1970: 0)
             )
@@ -39,7 +39,7 @@ struct WishListViewModelTests {
         return WishListViewModel(
             bookID: bookID,
             wishClient: wishClient,
-            categoryClient: CategoryClient(observe: { _ in stream(categories) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
+            categoryClient: CategoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream(categories) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview, sortPreferenceClient: .inMemory()
         )
     }
 
@@ -69,7 +69,7 @@ struct WishListViewModelTests {
     @Test func カテゴリで絞り込むと最初のページに戻り進捗は本全体のまま() async throws {
         let categories = try WishList.Category.presets(for: bookID)
         let travel = try makeWishes(8, category: categories[0], completed: 2)
-        let food = try makeWishes(3, category: categories[1])
+        let food = try makeWishes(3, category: categories[1], firstIndex: travel.count)
         let viewModel = makeViewModel(wishes: [travel + food], categories: [categories])
         await viewModel.observe()
         viewModel.goToPage(1)
@@ -90,7 +90,7 @@ struct WishListViewModelTests {
         let (updates, continuation) = AsyncThrowingStream.makeStream(of: [Wish].self)
         var wishClient = WishClient.preview([])
         wishClient.observe = { _ in updates }
-        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview, sortPreferenceClient: .inMemory())
         let wishes = try makeWishes(13)
         let observation = Task { await viewModel.observe() }
         continuation.yield(wishes)
@@ -124,7 +124,7 @@ struct WishListViewModelTests {
         let (updates, continuation) = AsyncThrowingStream.makeStream(of: [WishList.Category].self)
         var wishClient = WishClient.preview([])
         wishClient.observe = { _ in stream([[]]) }
-        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in updates }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in updates }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview, sortPreferenceClient: .inMemory())
         let observation = Task { await viewModel.observe() }
         continuation.yield(categories)
         while viewModel.phase == .loading { await Task.yield() }
@@ -192,7 +192,7 @@ struct WishListViewModelTests {
             wishClient: client,
             categoryClient: .preview([]),
             memoryClient: .preview([]),
-            photoClient: .preview,
+            photoClient: .preview, sortPreferenceClient: .inMemory(),
             timeZone: try #require(TimeZone(identifier: "Asia/Tokyo")),
             now: { now }
         )
@@ -222,7 +222,7 @@ struct WishListViewModelTests {
         let viewModel = WishListViewModel(
             bookID: bookID,
             wishClient: client,
-            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
+            categoryClient: CategoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview, sortPreferenceClient: .inMemory()
         )
         await viewModel.observe()
         await viewModel.toggleCompletion(wishID: wishes[0].id)
@@ -273,9 +273,9 @@ struct WishListViewModelTests {
         let viewModel = WishListViewModel(
             bookID: bookID,
             wishClient: wishClient,
-            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }),
+            categoryClient: CategoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }),
             memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([memories]) }, save: { _ in }),
-            photoClient: .preview
+            photoClient: .preview, sortPreferenceClient: .inMemory()
         )
         await viewModel.observe()
         #expect(viewModel.memory(of: wishes[0]) == memories[0])
@@ -296,5 +296,28 @@ struct WishListViewModelTests {
         let renamed = makeViewModel(wishes: [wishes], categories: [categories])
         await renamed.observe()
         #expect(renamed.otherCategoryName == "その他")
+    }
+
+    @Test func 並び順は最初のページから並び替わり本ごとに残る() async throws {
+        let wishes = try makeWishes(8, completed: 7)
+        var wishClient = WishClient.preview([])
+        wishClient.observe = { _ in stream([wishes]) }
+        let preferences = SortPreferenceClient.inMemory()
+        func make(_ id: UUID) -> WishListViewModel {
+            WishListViewModel(
+                bookID: id, wishClient: wishClient,
+                categoryClient: CategoryClient(observeAll: { stream([[]]) }, observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }),
+                memoryClient: MemoryClient(observeAll: { stream([[]]) }, observe: { _ in stream([[]]) }, save: { _ in }),
+                photoClient: .preview, sortPreferenceClient: preferences
+            )
+        }
+        let viewModel = make(bookID)
+        await viewModel.observe()
+        viewModel.goToPage(1)
+        viewModel.setSortOrder(.incompleteFirst)
+        #expect(viewModel.currentPage == 0)
+        #expect(viewModel.pages[0].first == wishes[7])
+        #expect(make(bookID).sortOrder == .incompleteFirst)
+        #expect(make(UUID()).sortOrder == .created)
     }
 }

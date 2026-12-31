@@ -9,7 +9,9 @@ struct LocalRepositoryBingoTests {
         AppDependencies(
             repository: await .make(container: try LocalStore.makeContainer(at: location)),
             photoStore: PhotoStore(folder: .temporaryDirectory.appending(path: UUID().uuidString)),
-            calendarFilterClient: .preview
+            calendarFilterClient: .preview,
+            sortPreferenceClient: .inMemory(),
+            profileClient: .inMemory()
         )
     }
 
