@@ -36,6 +36,12 @@ enum AppSize {
     static let inputHeight: CGFloat = 48
     /// Wishの行の高さ
     static let wishRowHeight: CGFloat = 70
+    /// Wishの行に出す代表の写真
+    static let wishRowPhoto: CGFloat = 44
+    /// 編集のシートに並べる写真
+    static let photoThumbnail: CGFloat = 84
+    /// 複数行の入力欄
+    static let multilineInputHeight: CGFloat = 96
     /// 見出しが中に入った欄（開始・終了）
     static let periodFieldHeight: CGFloat = 56
     /// ナビゲーションの「完了」「保存」の幅

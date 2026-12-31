@@ -11,11 +11,7 @@ struct AppView: View {
             case .loading:
                 EmptyView()
             case .ready(let dependencies):
-                HomeView(
-                    bookClient: dependencies.bookClient,
-                    wishClient: dependencies.wishClient,
-                    categoryClient: dependencies.categoryClient
-                )
+                HomeView(dependencies: dependencies)
             case .failed(let message):
                 ErrorRetryView(message: message) {
                     Task { await viewModel.start() }

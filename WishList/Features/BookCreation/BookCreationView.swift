@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// 個人の本を作る画面。全画面で表示する。
+/// 個人の本を作る画面。本を渡すと、その本を編集する。全画面で表示する。
 struct BookCreationView: View {
     @State private var viewModel: BookCreationViewModel
     @Environment(\.dismiss) private var dismiss
-    /// 保存できたときに、作った本のidを渡す。
-    private let onCreate: (UUID) -> Void
+    /// 保存できたときに、本のidを渡す。
+    private let onSave: (UUID) -> Void
 
-    init(bookClient: BookClient, onCreate: @escaping (UUID) -> Void) {
-        _viewModel = State(initialValue: BookCreationViewModel(bookClient: bookClient))
-        self.onCreate = onCreate
+    init(editing book: WishBook? = nil, bookClient: BookClient, onSave: @escaping (UUID) -> Void = { _ in }) {
+        _viewModel = State(initialValue: BookCreationViewModel(editing: book, bookClient: bookClient))
+        self.onSave = onSave
     }
 
     var body: some View {
@@ -22,7 +22,7 @@ struct BookCreationView: View {
         .topBar { header }
         .background(AppColor.background)
         .alert(
-            "本を作れませんでした",
+            viewModel.isEditing ? "保存できませんでした" : "本を作れませんでした",
             isPresented: Binding(
                 get: { viewModel.saveErrorMessage != nil },
                 set: { if !$0 { viewModel.saveErrorMessage = nil } }
@@ -36,8 +36,8 @@ struct BookCreationView: View {
 
     private var header: some View {
         SheetHeader(
-            title: "本を作る",
-            submitTitle: "完了",
+            title: viewModel.isEditing ? "本を編集" : "本を作る",
+            submitTitle: viewModel.isEditing ? "保存" : "完了",
             canSubmit: viewModel.canSave,
             close: { dismiss() },
             submit: save
@@ -131,7 +131,7 @@ struct BookCreationView: View {
     private func save() {
         Task {
             guard let id = await viewModel.save() else { return }
-            onCreate(id)
+            onSave(id)
             dismiss()
         }
     }
@@ -142,10 +142,16 @@ struct BookCreationView: View {
     BookCreationView(bookClient: .preview([])) { _ in }
 }
 
+#Preview("編集") {
+    BookCreationView(editing: WishBook.samples.first, bookClient: .preview([]))
+}
+
 #Preview("保存に失敗") {
     BookCreationView(bookClient: BookClient(
         observe: { AsyncThrowingStream { $0.finish() } },
-        save: { _ in throw DomainError.storage }
+        save: { _ in throw DomainError.storage },
+        delete: { _ in },
+        deleteExpired: { _ in }
     )) { _ in }
 }
 

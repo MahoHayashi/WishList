@@ -8,15 +8,16 @@ struct HomeView: View {
     @State private var createdBookID: UUID?
     /// 開いている本。`nil`は本棚を表示している。
     @State private var openedBookID: UUID?
-    private let bookClient: BookClient
-    private let wishClient: WishClient
-    private let categoryClient: CategoryClient
+    @State private var isShowingTrash = false
+    @Environment(\.scenePhase) private var scenePhase
+    private let dependencies: AppDependencies
 
-    init(bookClient: BookClient, wishClient: WishClient, categoryClient: CategoryClient) {
-        self.bookClient = bookClient
-        self.wishClient = wishClient
-        self.categoryClient = categoryClient
-        _viewModel = State(initialValue: HomeViewModel(bookClient: bookClient, wishClient: wishClient))
+    init(dependencies: AppDependencies) {
+        self.dependencies = dependencies
+        _viewModel = State(initialValue: HomeViewModel(
+            bookClient: dependencies.bookClient,
+            wishClient: dependencies.wishClient
+        ))
     }
 
     var body: some View {
@@ -25,14 +26,34 @@ struct HomeView: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(item: $openedBookID) { id in
                     // idから引くことで、本を編集したときに開いている画面にも反映される。
-                    if let book = viewModel.personalBooks.first(where: { $0.id == id }) {
-                        BookDetailView(book: book, wishClient: wishClient, categoryClient: categoryClient)
+                    if let book = viewModel.book(id: id) {
+                        BookDetailView(book: book, dependencies: dependencies) {
+                            openedBookID = nil
+                            Task { await viewModel.moveToTrash(book) }
+                        }
                     }
+                }
+                .navigationDestination(isPresented: $isShowingTrash) {
+                    TrashView(bookClient: dependencies.bookClient)
                 }
         }
         .tint(AppColor.textStrong)
         // 本を開いている間も変更を受け取れるよう、NavigationStackの外側に付ける。
         .task(id: viewModel.attempt) { await viewModel.observe() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { Task { await viewModel.deleteExpiredBooks() } }
+        }
+        .alert(
+            "ゴミ箱に入れられませんでした",
+            isPresented: Binding(
+                get: { viewModel.trashErrorMessage != nil },
+                set: { if !$0 { viewModel.trashErrorMessage = nil } }
+            )
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(viewModel.trashErrorMessage ?? "")
+        }
     }
 
     private var shelf: some View {
@@ -48,6 +69,7 @@ struct HomeView: View {
                     .padding(.trailing, AppSpacing.screenHorizontal + AppSize.minimumTapTarget + AppSpacing.cardGap)
                 // 本棚は画面の端まで広げるため、左右の余白は中身ごとに付ける。
                 content
+                if viewModel.phase == .loaded, viewModel.trashedBookCount > 0 { trashButton }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, AppSpacing.section)
@@ -60,8 +82,37 @@ struct HomeView: View {
         }
         .background(AppColor.background)
         .fullScreenCover(isPresented: $isCreatingBook) {
-            BookCreationView(bookClient: bookClient) { createdBookID = $0 }
+            BookCreationView(bookClient: dependencies.bookClient) { createdBookID = $0 }
         }
+    }
+
+    /// プロフィールの画面ができるまでの、ゴミ箱の入口。
+    private var trashButton: some View {
+        Button {
+            isShowingTrash = true
+        } label: {
+            HStack(spacing: AppSpacing.formInner) {
+                Image(systemName: "trash")
+                Text("ゴミ箱")
+                Spacer()
+                Text("\(viewModel.trashedBookCount)冊")
+                    .font(AppFont.caption.font)
+                    .foregroundStyle(AppColor.textSub)
+                Image(systemName: "chevron.right")
+                    .font(AppFont.caption.font)
+                    .foregroundStyle(AppColor.textSub)
+            }
+            .font(AppFont.button.font)
+            .foregroundStyle(AppColor.text)
+            .padding(.horizontal, AppSpacing.cardPadding)
+            .frame(minHeight: AppSize.inputHeight)
+            .background(AppColor.surface, in: .rect(cornerRadius: AppRadius.input))
+            .overlay { RoundedRectangle(cornerRadius: AppRadius.input).strokeBorder(AppColor.line) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, AppSpacing.screenHorizontal)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -185,32 +236,37 @@ private struct BookshelfSection: View {
 #if DEBUG
 #Preview("本があるとき") {
     let books = WishBook.samples
-    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)), categoryClient: .preview([]))
+    HomeView(dependencies: .preview(books: books, wishes: Wish.samples(for: books)))
 }
 
 #Preview("2冊のとき") {
     let books = Array(WishBook.samples.prefix(2))
-    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)), categoryClient: .preview([]))
+    HomeView(dependencies: .preview(books: books, wishes: Wish.samples(for: books)))
 }
 
 #Preview("0冊のとき") {
-    HomeView(bookClient: .preview([]), wishClient: .preview([]), categoryClient: .preview([]))
+    HomeView(dependencies: .preview())
 }
 
 #Preview("読み込みに失敗") {
-    HomeView(
+    let preview = AppDependencies.preview()
+    HomeView(dependencies: AppDependencies(
         bookClient: BookClient(
             observe: { AsyncThrowingStream { $0.finish(throwing: DomainError.storage) } },
-            save: { _ in }
+            save: { _ in },
+            delete: { _ in },
+            deleteExpired: { _ in }
         ),
-        wishClient: .preview([]),
-        categoryClient: .preview([])
-    )
+        wishClient: preview.wishClient,
+        categoryClient: preview.categoryClient,
+        memoryClient: preview.memoryClient,
+        photoClient: preview.photoClient
+    ))
 }
 
 #Preview("文字サイズ最大") {
     let books = WishBook.samples
-    HomeView(bookClient: .preview(books), wishClient: .preview(Wish.samples(for: books)), categoryClient: .preview([]))
+    HomeView(dependencies: .preview(books: books, wishes: Wish.samples(for: books)))
         .dynamicTypeSize(.accessibility5)
 }
 #endif

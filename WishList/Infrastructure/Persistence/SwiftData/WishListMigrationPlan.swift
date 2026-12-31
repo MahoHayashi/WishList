@@ -4,16 +4,24 @@ import SwiftData
 typealias WishBookRecord = WishListSchemaV1.WishBookRecord
 typealias WishRecord = WishListSchemaV2.WishRecord
 typealias CategoryRecord = WishListSchemaV2.CategoryRecord
+typealias WishMemoryRecord = WishListSchemaV3.WishMemoryRecord
+typealias WishPhotoRecord = WishListSchemaV3.WishPhotoRecord
 
 /// 古い版で保存されたデータを、最新の版に移す手順。
 nonisolated enum WishListMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [WishListSchemaV1.self, WishListSchemaV2.self]
+        [WishListSchemaV1.self, WishListSchemaV2.self, WishListSchemaV3.self]
     }
 
     static var stages: [MigrationStage] {
-        [addWishesAndCategories]
+        [addWishesAndCategories, addMemories]
     }
+
+    /// 種類が増えるだけなので、今のデータは書き換えない。
+    private static let addMemories = MigrationStage.lightweight(
+        fromVersion: WishListSchemaV2.self,
+        toVersion: WishListSchemaV3.self
+    )
 
     /// 第1版で作った本にも、最初から用意するカテゴリを入れる。
     private static let addWishesAndCategories = MigrationStage.custom(

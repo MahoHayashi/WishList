@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// Wishの一覧の1行。左の丸で達成を切り替え、それより右で編集を開く。
+/// Wishの一覧の1行。左の丸で達成を切り替え、それより右で編集か思い出を開く。
 struct WishRow: View {
     let wish: Wish
     /// `nil`はカテゴリ未選択。
     let category: Category?
+    /// 達成済みのWishの代表の写真。`nil`のときは花のスタンプを出す。
+    var photo: CGImage?
     let toggleCompletion: () -> Void
-    let edit: () -> Void
+    let open: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -21,10 +23,10 @@ struct WishRow: View {
                 .accessibilityValue(wish.isCompleted ? "達成済み" : "未達成")
             detail
                 .frame(maxHeight: .infinity)
-                .onTap(edit)
+                .onTap(open)
                 .accessibilityLabel(wish.title)
                 .accessibilityValue(spokenDetail)
-                .accessibilityHint("編集します")
+                .accessibilityHint(wish.isCompleted ? "思い出を開きます" : "編集します")
         }
         .background(wish.isCompleted ? AppColor.surfaceTint : AppColor.surface, in: .rect(cornerRadius: AppRadius.wishRow))
         .overlay { RoundedRectangle(cornerRadius: AppRadius.wishRow).strokeBorder(AppColor.line) }
@@ -60,10 +62,17 @@ struct WishRow: View {
         .padding(.trailing, 10)
     }
 
-    /// 達成すると、上から押されるように出る花のスタンプ。
+    /// 達成すると、上から押されるように出る花のスタンプ。代表の写真があれば、代わりに写真を出す。
     private var stamp: some View {
         ZStack {
-            if wish.isCompleted {
+            if wish.isCompleted, let photo {
+                Image(decorative: photo, scale: 1)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: AppSize.wishRowPhoto, height: AppSize.wishRowPhoto)
+                    .clipShape(.rect(cornerRadius: AppRadius.calendarCell))
+                    .transition(.opacity)
+            } else if wish.isCompleted {
                 FlowerIllustration(
                     petal: Color(.Palette.Illustration.stampPink),
                     center: Color(.Palette.Illustration.flowerGold),
@@ -100,7 +109,7 @@ struct WishRow: View {
 
     private var spokenDetail: String {
         let state = wish.isCompleted ? "達成済み" : "未達成"
-        return ([state, category?.displayName].compactMap(\.self) + dates.map { "\($0.label) \($0.date.spokenText)" })
+        return ([state, category?.displayName, photo == nil ? nil : "写真あり"].compactMap(\.self) + dates.map { "\($0.label) \($0.date.spokenText)" })
             .joined(separator: "、")
     }
 }

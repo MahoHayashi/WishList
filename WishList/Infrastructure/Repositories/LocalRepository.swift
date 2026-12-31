@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 import SwiftData
 
-/// 個人の本、Wish、カテゴリを端末内に保存する。
+/// 個人の本、Wish、カテゴリ、思い出を端末内に保存する。
 ///
 /// 変更をすべての画面に知らせるため、アプリの中で1つだけ作って使い回す。
 @ModelActor
@@ -12,6 +12,7 @@ actor LocalRepository {
         case books
         case wishes
         case categories
+        case memories
     }
 
     private struct Observer {
@@ -56,6 +57,44 @@ actor LocalRepository {
         notify(.categories)
     }
 
+    /// ゴミ箱の本を、結び付いたデータごと削除する。使わなくなった写真を返す。
+    func deleteBook(id: UUID) throws(DomainError) -> [WishPhoto] {
+        var photos: [WishPhoto] = []
+        try write {
+            guard let book = try first(#Predicate<WishBookRecord> { $0.id == id && $0.deletedAt != nil }) else {
+                throw DomainError.notFound
+            }
+            photos = try deleteBook(book)
+        }
+        notifyAll()
+        return photos
+    }
+
+    /// ゴミ箱に入れてから30日たった本を削除する。使わなくなった写真を返す。
+    func deleteExpiredBooks(now: Date) throws(DomainError) -> [WishPhoto] {
+        var photos: [WishPhoto] = []
+        try write {
+            let trashed = try fetch(FetchDescriptor<WishBookRecord>(predicate: #Predicate { $0.deletedAt != nil }))
+            for book in trashed where try book.makeBook().isTrashExpired(at: now) {
+                photos += try deleteBook(book)
+            }
+        }
+        notifyAll()
+        return photos
+    }
+
+    private func deleteBook(_ book: WishBookRecord) throws -> [WishPhoto] {
+        let id = book.id
+        let photos = try fetch(FetchDescriptor<WishPhotoRecord>(predicate: #Predicate { $0.bookID == id }))
+        let removed = photos.map { $0.makePhoto() }
+        photos.forEach(modelContext.delete)
+        try fetch(FetchDescriptor<WishMemoryRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
+        try fetch(FetchDescriptor<WishRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
+        try fetch(FetchDescriptor<CategoryRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
+        modelContext.delete(book)
+        return removed
+    }
+
     // MARK: - Wish
 
     /// `bookID`が`nil`のときは、すべての本のWishを流す。
@@ -89,13 +128,83 @@ actor LocalRepository {
         notify(.wishes)
     }
 
-    func deleteWish(id: UUID) throws(DomainError) {
+    /// 思い出も一緒に削除する。使わなくなった写真を返す。
+    func deleteWish(id: UUID) throws(DomainError) -> [WishPhoto] {
+        var removed: [WishPhoto] = []
         try write {
             if let record = try first(#Predicate<WishRecord> { $0.id == id }) {
                 modelContext.delete(record)
             }
+            if let memory = try first(#Predicate<WishMemoryRecord> { $0.wishID == id }) {
+                modelContext.delete(memory)
+            }
+            let photos = try photoRecords(wishID: id)
+            removed = photos.map { $0.makePhoto() }
+            photos.forEach(modelContext.delete)
         }
         notify(.wishes)
+        notify(.memories)
+        return removed
+    }
+
+    // MARK: - 思い出
+
+    nonisolated func observeMemories(bookID: UUID) -> AsyncThrowingStream<[WishMemory], any Error> {
+        observe(.memories) { repository in
+            let photos = try repository.fetch(FetchDescriptor<WishPhotoRecord>(
+                predicate: #Predicate { $0.bookID == bookID },
+                sortBy: [SortDescriptor(\.sortIndex)]
+            ))
+            let photosByWish = Dictionary(grouping: photos, by: \.wishID)
+            return try repository.fetch(FetchDescriptor<WishMemoryRecord>(predicate: #Predicate { $0.bookID == bookID }))
+                .map { $0.makeMemory(photos: (photosByWish[$0.wishID] ?? []).map { $0.makePhoto() }) }
+        }
+    }
+
+    /// 思い出を丸ごと置き換える。使わなくなった写真を返す。
+    func save(_ memory: WishMemory) throws(DomainError) -> [WishPhoto] {
+        let wishID = memory.wishID
+        let bookID = memory.bookID
+        var removed: [WishPhoto] = []
+        try write {
+            guard try first(#Predicate<WishRecord> { $0.id == wishID && $0.bookID == bookID }) != nil else {
+                throw DomainError.notFound
+            }
+            guard memory.photos.count <= WishMemory.maximumPhotoCount else {
+                throw DomainError.validation(.tooManyPhotos)
+            }
+
+            let record = try first(#Predicate<WishMemoryRecord> { $0.wishID == wishID })
+            if memory.isEmpty {
+                if let record { modelContext.delete(record) }
+            } else if let record {
+                record.update(from: memory)
+            } else {
+                modelContext.insert(WishMemoryRecord(memory))
+            }
+
+            var saved = Dictionary(uniqueKeysWithValues: try photoRecords(wishID: wishID).map { ($0.id, $0) })
+            for (index, photo) in memory.photos.enumerated() {
+                if let record = saved.removeValue(forKey: photo.id) {
+                    record.sortIndex = index
+                } else {
+                    modelContext.insert(WishPhotoRecord(photo, in: memory, sortIndex: index))
+                }
+            }
+            removed = saved.values.map { $0.makePhoto() }
+            saved.values.forEach(modelContext.delete)
+        }
+        notify(.memories)
+        return removed
+    }
+
+    /// すべての本の写真。使われていないファイルを探すときに使う。
+    func allPhotos() throws -> [WishPhoto] {
+        try fetch(FetchDescriptor<WishPhotoRecord>()).map { $0.makePhoto() }
+    }
+
+    private func photoRecords(wishID: UUID) throws -> [WishPhotoRecord] {
+        try fetch(FetchDescriptor(predicate: #Predicate { $0.wishID == wishID }))
     }
 
     // MARK: - カテゴリ
@@ -186,6 +295,10 @@ actor LocalRepository {
         observers[id] = nil
     }
 
+    private func notifyAll() {
+        for subject in [Subject.books, .wishes, .categories, .memories] { notify(subject) }
+    }
+
     private func notify(_ subject: Subject) {
         for (id, observer) in observers where observer.subject == subject {
             if !observer.send(self) { observers[id] = nil }
@@ -194,21 +307,33 @@ actor LocalRepository {
 }
 
 nonisolated extension BookClient {
-    static func local(_ repository: LocalRepository) -> BookClient {
+    static func local(_ repository: LocalRepository, photoStore: PhotoStore) -> BookClient {
         BookClient(
             observe: { repository.observeBooks() },
-            save: { try await repository.save($0) }
+            save: { try await repository.save($0) },
+            // 先にデータベースから外す。逆にすると、失敗したときに写真だけがなくなる。
+            delete: { await photoStore.remove(try await repository.deleteBook(id: $0)) },
+            deleteExpired: { await photoStore.remove(try await repository.deleteExpiredBooks(now: $0)) }
         )
     }
 }
 
 nonisolated extension WishClient {
-    static func local(_ repository: LocalRepository) -> WishClient {
+    static func local(_ repository: LocalRepository, photoStore: PhotoStore) -> WishClient {
         WishClient(
             observeAll: { repository.observeWishes(bookID: nil) },
             observe: { repository.observeWishes(bookID: $0) },
             save: { try await repository.save($0) },
-            delete: { try await repository.deleteWish(id: $0) }
+            delete: { await photoStore.remove(try await repository.deleteWish(id: $0)) }
+        )
+    }
+}
+
+nonisolated extension MemoryClient {
+    static func local(_ repository: LocalRepository, photoStore: PhotoStore) -> MemoryClient {
+        MemoryClient(
+            observe: { repository.observeMemories(bookID: $0) },
+            save: { await photoStore.remove(try await repository.save($0)) }
         )
     }
 }

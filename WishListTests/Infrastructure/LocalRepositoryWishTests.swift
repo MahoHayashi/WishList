@@ -12,7 +12,12 @@ struct LocalRepositoryWishTests {
 
     private func makeClients(at location: LocalStore.Location = .inMemory) async throws -> Clients {
         let repository = await LocalRepository.make(container: try LocalStore.makeContainer(at: location))
-        return Clients(books: .local(repository), wishes: .local(repository), categories: .local(repository))
+        let photoStore = PhotoStore(folder: .temporaryDirectory)
+        return Clients(
+            books: .local(repository, photoStore: photoStore),
+            wishes: .local(repository, photoStore: photoStore),
+            categories: .local(repository)
+        )
     }
 
     /// 今保存されている内容。
@@ -198,7 +203,7 @@ struct LocalRepositoryWishTests {
         context.insert(record)
         try context.save()
 
-        let wishes = WishClient.local(await .make(container: container))
+        let wishes = WishClient.local(await .make(container: container), photoStore: PhotoStore(folder: .temporaryDirectory))
         await #expect(throws: DomainError.storage) {
             try await current(wishes.observeAll())
         }

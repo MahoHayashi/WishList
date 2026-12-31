@@ -39,7 +39,7 @@ struct WishListViewModelTests {
         return WishListViewModel(
             bookID: bookID,
             wishClient: wishClient,
-            categoryClient: CategoryClient(observe: { _ in stream(categories) }, save: { _ in })
+            categoryClient: CategoryClient(observe: { _ in stream(categories) }, save: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
         )
     }
 
@@ -90,7 +90,7 @@ struct WishListViewModelTests {
         let (updates, continuation) = AsyncThrowingStream.makeStream(of: [Wish].self)
         var wishClient = WishClient.preview([])
         wishClient.observe = { _ in updates }
-        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }))
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
         let wishes = try makeWishes(13)
         let observation = Task { await viewModel.observe() }
         continuation.yield(wishes)
@@ -124,7 +124,7 @@ struct WishListViewModelTests {
         let (updates, continuation) = AsyncThrowingStream.makeStream(of: [WishList.Category].self)
         var wishClient = WishClient.preview([])
         wishClient.observe = { _ in stream([[]]) }
-        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in updates }, save: { _ in }))
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in updates }, save: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
         let observation = Task { await viewModel.observe() }
         continuation.yield(categories)
         while viewModel.phase == .loading { await Task.yield() }
@@ -191,6 +191,8 @@ struct WishListViewModelTests {
             bookID: bookID,
             wishClient: client,
             categoryClient: .preview([]),
+            memoryClient: .preview([]),
+            photoClient: .preview,
             timeZone: try #require(TimeZone(identifier: "Asia/Tokyo")),
             now: { now }
         )
@@ -220,7 +222,7 @@ struct WishListViewModelTests {
         let viewModel = WishListViewModel(
             bookID: bookID,
             wishClient: client,
-            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in })
+            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
         )
         await viewModel.observe()
         await viewModel.toggleCompletion(wishID: wishes[0].id)
@@ -257,5 +259,27 @@ struct WishListViewModelTests {
         #expect(viewModel.celebration == second)
         viewModel.finishCelebration(second)
         #expect(viewModel.celebration == nil)
+    }
+
+    @Test func 達成済みのWishの行にだけ代表の写真を出す() async throws {
+        let wishes = try makeWishes(2, completed: 1)
+        let memories = try wishes.map { wish in
+            var memory = WishMemory(for: wish)
+            try memory.add(.sample())
+            return memory
+        }
+        var wishClient = WishClient.preview([])
+        wishClient.observe = { _ in stream([wishes]) }
+        let viewModel = WishListViewModel(
+            bookID: bookID,
+            wishClient: wishClient,
+            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }),
+            memoryClient: MemoryClient(observe: { _ in stream([memories]) }, save: { _ in }),
+            photoClient: .preview
+        )
+        await viewModel.observe()
+        #expect(viewModel.memory(of: wishes[0]) == memories[0])
+        #expect(viewModel.rowPhoto(of: wishes[0]) != nil)
+        #expect(viewModel.rowPhoto(of: wishes[1]) == nil)
     }
 }

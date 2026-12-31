@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -11,7 +12,7 @@ final class WishListViewModel {
         case failed(message: String)
     }
 
-    /// Wishとカテゴリの両方がそろうまでは`loading`。
+    /// Wish、カテゴリ、思い出がすべてそろうまでは`loading`。
     private(set) var phase = Phase.loading
     private(set) var categories: [Category] = []
     /// 絞り込んでいるカテゴリ。`nil`は「すべて」。
@@ -26,7 +27,12 @@ final class WishListViewModel {
     private(set) var celebration: Int?
 
     private var wishes: [Wish]?
+    /// 44ptの正方形に、細長い写真を切り抜いて出しても粗くならない大きさ。
+    private static let rowPhotoPixelSize = 240
     private var hasCategories = false
+    private var memories: [UUID: WishMemory]?
+    /// 一覧の行に出す小さい写真。ページをめくる間の画像にも描けるよう、先に読み込んでおく。
+    private var rowPhotos: [WishPhoto: CGImage] = [:]
     private var requestedPage = 0
     private var pageSize = 6
     /// 追加したばかりのWish。一覧に届いたら、そのページを開く。
@@ -34,6 +40,8 @@ final class WishListViewModel {
     private let bookID: UUID
     private let wishClient: WishClient
     private let categoryClient: CategoryClient
+    private let memoryClient: MemoryClient
+    private let photoClient: PhotoClient
     private let timeZone: TimeZone
     private let now: () -> Date
     /// 達成を保存している途中のWish。
@@ -44,6 +52,8 @@ final class WishListViewModel {
         bookID: UUID,
         wishClient: WishClient,
         categoryClient: CategoryClient,
+        memoryClient: MemoryClient,
+        photoClient: PhotoClient,
         timeZone: TimeZone = .current,
         now: @escaping () -> Date = { .now }
     ) {
@@ -52,6 +62,8 @@ final class WishListViewModel {
         self.bookID = bookID
         self.wishClient = wishClient
         self.categoryClient = categoryClient
+        self.memoryClient = memoryClient
+        self.photoClient = photoClient
     }
 
     // MARK: - 表示する内容
@@ -77,6 +89,21 @@ final class WishListViewModel {
 
     func category(of wish: Wish) -> Category? {
         categories.first { $0.id == wish.categoryID }
+    }
+
+    func wish(id: UUID) -> Wish? {
+        wishes?.first { $0.id == id }
+    }
+
+    /// まだ何も残していないWishには、空の思い出を返す。
+    func memory(of wish: Wish) -> WishMemory {
+        memories?[wish.id] ?? WishMemory(for: wish)
+    }
+
+    /// 達成済みのWishの行に出す代表の写真。
+    func rowPhoto(of wish: Wish) -> CGImage? {
+        guard wish.isCompleted, let photo = memories?[wish.id]?.representativePhoto else { return nil }
+        return rowPhotos[photo]
     }
 
     // MARK: - 操作
@@ -148,13 +175,14 @@ final class WishListViewModel {
 
     // MARK: - 購読
 
-    /// Wishとカテゴリの変更を受け取り続ける。画面が閉じると終わる。
+    /// Wish、カテゴリ、思い出の変更を受け取り続ける。画面が閉じると終わる。
     func observe() async {
         do {
             // どちらかが失敗したら、もう片方も止める。
             try await withThrowingTaskGroup(of: Void.self) { group in
                 group.addTask { try await self.observeWishes() }
                 group.addTask { try await self.observeCategories() }
+                group.addTask { try await self.observeMemories() }
                 // waitForAllは、失敗しても残りが終わるまで待ち続けるので使わない。
                 for try await _ in group {}
             }
@@ -169,6 +197,7 @@ final class WishListViewModel {
         phase = .loading
         wishes = nil
         hasCategories = false
+        memories = nil
         attempt += 1
     }
 
@@ -192,7 +221,24 @@ final class WishListViewModel {
         }
     }
 
+    private func observeMemories() async throws {
+        for try await memories in memoryClient.observe(bookID) {
+            self.memories = Dictionary(uniqueKeysWithValues: memories.map { ($0.wishID, $0) })
+            showIfReady()
+            await loadRowPhotos()
+        }
+    }
+
+    private func loadRowPhotos() async {
+        let photos = Set((memories ?? [:]).values.compactMap(\.representativePhoto))
+        rowPhotos = rowPhotos.filter { photos.contains($0.key) }
+        for photo in photos where rowPhotos[photo] == nil {
+            // 読めない写真があっても、一覧は花のスタンプで使えるようにする。思い出の画面では理由を出す。
+            rowPhotos[photo] = try? await photoClient.load(photo, Self.rowPhotoPixelSize)
+        }
+    }
+
     private func showIfReady() {
-        if wishes != nil, hasCategories { phase = .loaded }
+        if wishes != nil, hasCategories, memories != nil { phase = .loaded }
     }
 }

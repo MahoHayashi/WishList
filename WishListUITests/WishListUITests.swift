@@ -129,6 +129,58 @@ final class WishListUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["まだWishがありません"].waitForExistence(timeout: 5))
     }
 
+    /// 達成したWishに思い出を残し、本を編集してゴミ箱に入れ、元に戻せること。
+    @MainActor
+    func testMemoryAndTrash() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-inMemoryStore"]
+        app.launch()
+        app.buttons["本を作る"].firstMatch.tap()
+        let titleField = app.textFields["本のタイトル、必須"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        titleField.tap()
+        titleField.typeText("Trip\n")
+        app.buttons["完了"].firstMatch.tap()
+        XCTAssertTrue(titleField.waitForNonExistence(timeout: 5))
+        app.buttons["Trip"].tap()
+
+        XCTAssertTrue(app.buttons["追加"].waitForExistence(timeout: 5))
+        app.buttons["追加"].tap()
+        app.buttons["Wishを追加"].tap()
+        let wishField = app.textFields["叶えたいこと、必須"]
+        XCTAssertTrue(wishField.waitForExistence(timeout: 5))
+        wishField.tap()
+        wishField.typeText("Sea\n")
+        app.buttons["保存"].tap()
+        XCTAssertTrue(wishField.waitForNonExistence(timeout: 5))
+
+        app.buttons["Seaの達成"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["1個中1個達成"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Sea"].tap()
+        XCTAssertTrue(app.buttons["思い出を残す"].waitForExistence(timeout: 5))
+        app.buttons["思い出を残す"].tap()
+        let comment = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'コメント' AND value != nil")).firstMatch
+        XCTAssertTrue(wishField.waitForExistence(timeout: 5))
+        if !comment.isHittable { app.swipeUp() }
+        comment.tap()
+        comment.typeText("Beautiful")
+        app.buttons["保存"].tap()
+        XCTAssertTrue(app.staticTexts["Beautiful"].waitForExistence(timeout: 5))
+        app.buttons["閉じる"].firstMatch.tap()
+
+        XCTAssertTrue(app.buttons["本の操作"].waitForExistence(timeout: 5))
+        app.buttons["本の操作"].tap()
+        app.buttons["ゴミ箱に入れる"].tap()
+        app.alerts.buttons["ゴミ箱に入れる"].tap()
+        XCTAssertTrue(app.staticTexts["まだ本がありません"].waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'ゴミ箱'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Tripを元に戻す"].waitForExistence(timeout: 5))
+        app.buttons["Tripを元に戻す"].tap()
+        XCTAssertTrue(app.staticTexts["ゴミ箱は空です"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Trip"].waitForExistence(timeout: 5))
+    }
+
     @MainActor
     func testLaunchPerformance() throws {
         // This measures how long it takes to launch your application.

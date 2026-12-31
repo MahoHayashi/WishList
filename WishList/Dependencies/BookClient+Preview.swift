@@ -4,11 +4,13 @@ import Foundation
 // プレビュー用のデータ。アプリの画面には出さない。
 
 nonisolated extension BookClient {
-    /// 渡した本を1回だけ流す。保存はしない。
+    /// 渡した本を1回だけ流す。保存と削除はしない。
     static func preview(_ books: [WishBook]) -> BookClient {
         BookClient(
             observe: { AsyncThrowingStream { $0.yield(books) } },
-            save: { _ in }
+            save: { _ in },
+            delete: { _ in },
+            deleteExpired: { _ in }
         )
     }
 }

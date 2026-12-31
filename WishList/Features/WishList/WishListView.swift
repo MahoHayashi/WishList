@@ -5,12 +5,12 @@ struct WishListView: View {
     @State private var viewModel: WishListViewModel
     private let bookID: UUID
     private let theme: BookThemeColor
-    private let wishClient: WishClient
-    private let categoryClient: CategoryClient
+    private let dependencies: AppDependencies
 
     @State private var isAddingWish = false
     @State private var isAddingCategory = false
     @State private var editingWish: Wish?
+    @State private var openedMemory: OpenedMemory?
     /// 追加したばかりのカテゴリ。チップに並んだら、見える位置まで動かす。
     @State private var addedCategoryID: UUID?
 
@@ -26,15 +26,16 @@ struct WishListView: View {
         dynamicTypeSize.isAccessibilitySize ? scaledRowHeight * 1.3 : scaledRowHeight
     }
 
-    init(book: WishBook, wishClient: WishClient, categoryClient: CategoryClient) {
+    init(book: WishBook, dependencies: AppDependencies) {
         bookID = book.id
         theme = book.themeColor
-        self.wishClient = wishClient
-        self.categoryClient = categoryClient
+        self.dependencies = dependencies
         _viewModel = State(initialValue: WishListViewModel(
             bookID: book.id,
-            wishClient: wishClient,
-            categoryClient: categoryClient
+            wishClient: dependencies.wishClient,
+            categoryClient: dependencies.categoryClient,
+            memoryClient: dependencies.memoryClient,
+            photoClient: dependencies.photoClient
         ))
     }
 
@@ -76,7 +77,7 @@ struct WishListView: View {
                     bookID: bookID,
                     categoryID: viewModel.selectedCategoryID,
                     sortIndex: viewModel.nextWishSortIndex,
-                    wishClient: wishClient
+                    wishClient: dependencies.wishClient
                 ),
                 categories: viewModel.categories,
                 theme: theme,
@@ -88,18 +89,27 @@ struct WishListView: View {
                 viewModel: CategoryAddViewModel(
                     bookID: bookID,
                     sortIndex: viewModel.nextCategorySortIndex,
-                    categoryClient: categoryClient
+                    categoryClient: dependencies.categoryClient
                 )
             ) {
                 addedCategoryID = $0
             }
         }
         .sheet(item: $editingWish) { wish in
-            WishEditView(
-                viewModel: WishEditViewModel(wish: wish, wishClient: wishClient),
-                categories: viewModel.categories,
-                theme: theme
-            )
+            editor(for: wish)
+        }
+        .sheet(item: $openedMemory) { opened in
+            // idから引くことで、編集した内容がすぐに反映される。
+            if let wish = viewModel.wish(id: opened.id) {
+                WishMemoryView(
+                    wish: wish,
+                    memory: viewModel.memory(of: wish),
+                    category: viewModel.category(of: wish),
+                    photoClient: dependencies.photoClient
+                ) {
+                    editor(for: wish, onDelete: { openedMemory = nil })
+                }
+            }
         }
         .alert(
             "保存できませんでした",
@@ -113,6 +123,27 @@ struct WishListView: View {
             Text(viewModel.completionErrorMessage ?? "")
         }
         .task(id: viewModel.attempt) { await viewModel.observe() }
+    }
+
+    /// 思い出を開いているWish。
+    private struct OpenedMemory: Identifiable {
+        let id: UUID
+    }
+
+    private func editor(for wish: Wish, onDelete: @escaping () -> Void = {}) -> some View {
+        WishEditView(
+            viewModel: WishEditViewModel(
+                wish: wish,
+                memory: viewModel.memory(of: wish),
+                wishClient: dependencies.wishClient,
+                memoryClient: dependencies.memoryClient,
+                photoClient: dependencies.photoClient
+            ),
+            categories: viewModel.categories,
+            theme: theme,
+            photoClient: dependencies.photoClient,
+            onDelete: onDelete
+        )
     }
 
     private static let celebrationMessage = "すべてのWishを叶えました！"
@@ -253,7 +284,8 @@ struct WishListView: View {
 
     private func wishes(onPage index: Int) -> some View {
         rows(viewModel.pages.indices.contains(index) ? viewModel.pages[index] : [])
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // `minHeight`がないと、多すぎる行に押し広げられた高さを測ってしまい、件数が減らない。
+            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .onGeometryChange(for: Int.self) { [rowHeight, spacing = AppSpacing.wishRow] geometry in
                 Int((geometry.size.height + spacing) / (rowHeight + spacing))
             } action: {
@@ -276,8 +308,15 @@ struct WishListView: View {
                     WishRow(
                         wish: wish,
                         category: viewModel.category(of: wish),
+                        photo: viewModel.rowPhoto(of: wish),
                         toggleCompletion: { Task { await viewModel.toggleCompletion(wishID: wish.id) } },
-                        edit: { editingWish = wish }
+                        open: {
+                            if wish.isCompleted {
+                                openedMemory = OpenedMemory(id: wish.id)
+                            } else {
+                                editingWish = wish
+                            }
+                        }
                     )
                         .frame(height: rowHeight)
                 }
