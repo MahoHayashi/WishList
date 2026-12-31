@@ -298,6 +298,24 @@ final class WishListUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5))
     }
 
+    /// アーカイブすると本棚から消え、Archived Booksから開いて、本棚に戻せること。
+    @MainActor
+    func testArchiveBook() throws {
+        let app = launchWithWish()
+        app.buttons["本の操作"].tap()
+        app.buttons["アーカイブする"].tap()
+        XCTAssertTrue(app.staticTexts["まだ本がありません"].waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Archived Books'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Tripを本棚に戻す"].waitForExistence(timeout: 5))
+        app.buttons["Trip"].tap()
+        XCTAssertTrue(app.buttons["Seaの達成"].waitForExistence(timeout: 5))
+        app.buttons["本の操作"].tap()
+        app.buttons["本棚に戻す"].tap()
+        XCTAssertTrue(app.staticTexts["アーカイブした本はありません"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Trip"].waitForExistence(timeout: 5))
+    }
+
     /// 「Trip」の本に、Wish「Sea」を1つ入れて開いた状態にする。
     @MainActor
     private func launchWithWish() -> XCUIApplication {
