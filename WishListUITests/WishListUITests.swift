@@ -221,6 +221,50 @@ final class WishListUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Sea"].exists)
     }
 
+    /// 付箋からBingoを作り、Wishを達成するとBingoにも反映されること。
+    @MainActor
+    func testCreateBingo() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-inMemoryStore"]
+        app.launch()
+        app.buttons["本を作る"].firstMatch.tap()
+        let titleField = app.textFields["本のタイトル、必須"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        titleField.tap()
+        titleField.typeText("Trip\n")
+        app.buttons["完了"].firstMatch.tap()
+        XCTAssertTrue(titleField.waitForNonExistence(timeout: 5))
+        app.buttons["Trip"].tap()
+        XCTAssertTrue(app.buttons["追加"].waitForExistence(timeout: 5))
+        app.buttons["追加"].tap()
+        app.buttons["Wishを追加"].tap()
+        let wishField = app.textFields["叶えたいこと、必須"]
+        XCTAssertTrue(wishField.waitForExistence(timeout: 5))
+        wishField.tap()
+        wishField.typeText("Sea\n")
+        app.buttons["保存"].tap()
+        XCTAssertTrue(wishField.waitForNonExistence(timeout: 5))
+
+        app.buttons["Bingoの章"].tap()
+        XCTAssertTrue(app.buttons["Bingoを作成する"].waitForExistence(timeout: 5))
+        app.buttons["Bingoを作成する"].tap()
+        XCTAssertTrue(app.buttons["1行1列、空きマス"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["完了"].isEnabled)
+        app.buttons["1行1列、空きマス"].tap()
+        XCTAssertTrue(app.staticTexts["Wishを選ぶ"].waitForExistence(timeout: 5))
+        app.buttons["Sea"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["1行1列、Sea"].waitForExistence(timeout: 5))
+        app.buttons["完了"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["9マス中0マス達成"].firstMatch.waitForExistence(timeout: 5))
+
+        app.buttons["WishListの章"].tap()
+        XCTAssertTrue(app.buttons["Seaの達成"].waitForExistence(timeout: 5))
+        app.buttons["Seaの達成"].tap()
+        app.buttons["Bingoの章"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["9マス中1マス達成"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["1行1列、Sea、達成済み"].firstMatch.exists)
+    }
+
     @MainActor
     func testLaunchPerformance() throws {
         // This measures how long it takes to launch your application.
