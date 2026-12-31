@@ -12,8 +12,7 @@ struct WishListView: View {
     @State private var isManagingCategories = false
     @State private var renamingCategory: Category?
     @State private var deletingCategory: Category?
-    @State private var editingWish: Wish?
-    @State private var openedMemory: OpenedMemory?
+    @State private var openedWish: OpenedWish?
     /// 追加したばかりのカテゴリ。チップに並んだら、見える位置まで動かす。
     @State private var addedCategoryID: UUID?
 
@@ -107,19 +106,17 @@ struct WishListView: View {
             )
         }
         .categoryDeletion(of: $deletingCategory, viewModel: viewModel)
-        .sheet(item: $editingWish) { wish in
-            editor(for: wish)
-        }
-        .sheet(item: $openedMemory) { opened in
+        .sheet(item: $openedWish) { opened in
             // idから引くことで、編集した内容がすぐに反映される。
             if let wish = viewModel.wish(id: opened.id) {
-                WishMemoryView(
+                WishDetailView(
                     wish: wish,
                     memory: viewModel.memory(of: wish),
-                    category: viewModel.category(of: wish),
-                    photoClient: dependencies.photoClient
+                    categories: viewModel.categories,
+                    theme: theme,
+                    dependencies: dependencies
                 ) {
-                    editor(for: wish, onDelete: { openedMemory = nil })
+                    openedWish = nil
                 }
             }
         }
@@ -135,27 +132,6 @@ struct WishListView: View {
             Text(viewModel.completionErrorMessage ?? "")
         }
         .task(id: viewModel.attempt) { await viewModel.observe() }
-    }
-
-    /// 思い出を開いているWish。
-    private struct OpenedMemory: Identifiable {
-        let id: UUID
-    }
-
-    private func editor(for wish: Wish, onDelete: @escaping () -> Void = {}) -> some View {
-        WishEditView(
-            viewModel: WishEditViewModel(
-                wish: wish,
-                memory: viewModel.memory(of: wish),
-                wishClient: dependencies.wishClient,
-                memoryClient: dependencies.memoryClient,
-                photoClient: dependencies.photoClient
-            ),
-            categories: viewModel.categories,
-            theme: theme,
-            photoClient: dependencies.photoClient,
-            onDelete: onDelete
-        )
     }
 
     private static let celebrationMessage = "すべてのWishを叶えました！"
@@ -329,13 +305,7 @@ struct WishListView: View {
                         category: viewModel.category(of: wish),
                         photo: viewModel.rowPhoto(of: wish),
                         toggleCompletion: { Task { await viewModel.toggleCompletion(wishID: wish.id) } },
-                        open: {
-                            if wish.isCompleted {
-                                openedMemory = OpenedMemory(id: wish.id)
-                            } else {
-                                editingWish = wish
-                            }
-                        }
+                        open: { openedWish = OpenedWish(id: wish.id) }
                     )
                         .frame(height: rowHeight)
                 }
