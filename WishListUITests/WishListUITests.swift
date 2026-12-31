@@ -297,6 +297,71 @@ final class WishListUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5))
     }
 
+    /// アバターからプロフィールを開いて名前と枠の色を変えると、ほかのタブのアバターにも反映されること。
+    @MainActor
+    func testProfile() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-inMemoryStore"]
+        app.launch()
+        let avatar = app.buttons["プロフィール"].firstMatch
+        XCTAssertTrue(avatar.waitForExistence(timeout: 5))
+        avatar.tap()
+        XCTAssertTrue(app.staticTexts["0冊のWishBook・0 Wishes達成"].waitForExistence(timeout: 5))
+        app.buttons["セージ"].tap()
+        XCTAssertTrue(app.buttons["セージ"].isSelected)
+
+        app.buttons["プロフィールを編集"].tap()
+        let nameField = app.textFields["名前"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.tap()
+        nameField.typeText("Aoi")
+        app.buttons["保存"].tap()
+        XCTAssertTrue(app.staticTexts["Aoi"].waitForExistence(timeout: 5))
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["My WishList"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Calendar"].tap()
+        let calendarAvatar = app.buttons.matching(NSPredicate(format: "label == 'プロフィール' AND value == 'Aoi'")).firstMatch
+        XCTAssertTrue(calendarAvatar.waitForExistence(timeout: 5))
+    }
+
+    /// 本を並び替え、カテゴリで検索したWishを開いて編集できること。
+    @MainActor
+    func testSortAndSearch() throws {
+        let app = launchWithWish()
+        app.buttons["本の操作"].tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS '並び替え'")).firstMatch.tap()
+        app.buttons["未達成優先"].tap()
+        XCTAssertTrue(app.buttons["Seaの達成"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        app.buttons["本を作る"].firstMatch.tap()
+        let titleField = app.textFields["本のタイトル、必須"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        titleField.tap()
+        titleField.typeText("Art\n")
+        app.buttons["完了"].firstMatch.tap()
+        XCTAssertTrue(titleField.waitForNonExistence(timeout: 5))
+        let (art, trip) = (app.buttons["Art"], app.buttons["Trip"])
+        XCTAssertTrue(art.waitForExistence(timeout: 5))
+        XCTAssertLessThan(trip.frame.minX, art.frame.minX)
+        app.buttons["本の並び替え"].tap()
+        app.buttons["タイトル順"].tap()
+        expectation(for: NSPredicate { _, _ in art.frame.minX < trip.frame.minX }, evaluatedWith: nil)
+        waitForExpectations(timeout: 5)
+
+        let search = app.textFields["Wishやカテゴリを検索する"]
+        search.tap()
+        search.typeText("sEa")
+        XCTAssertTrue(app.buttons["Sea"].waitForExistence(timeout: 5))
+        XCTAssertFalse(art.exists)
+        app.buttons["Sea"].tap()
+        XCTAssertTrue(app.staticTexts["Wishを編集"].waitForExistence(timeout: 5))
+        app.buttons["閉じる"].firstMatch.tap()
+        app.buttons["検索をやめる"].tap()
+        XCTAssertTrue(art.waitForExistence(timeout: 5))
+    }
+
     /// 「Trip」の本に、Wish「Sea」を1つ入れて開いた状態にする。
     @MainActor
     private func launchWithWish() -> XCUIApplication {
