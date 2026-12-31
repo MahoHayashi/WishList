@@ -195,6 +195,35 @@ struct LocalRepositoryWishTests {
         #expect(try await current(clients.wishes.observe(book.id)) == [wish])
     }
 
+    @Test func カテゴリを削除するとその本のOtherにWishが移る() async throws {
+        let clients = try await makeClients()
+        let book = try makeBook()
+        let otherBook = try makeBook()
+        try await clients.books.save(book)
+        try await clients.books.save(otherBook)
+        let categories = try await current(clients.categories.observe(book.id))
+        let food = categories[1]
+        let other = try #require(categories.first { $0.isOther })
+        var moved = try makeWish(in: book, "移る", sortIndex: 0)
+        moved.categoryID = food.id
+        var kept = try makeWish(in: book, "そのまま", sortIndex: 1)
+        kept.categoryID = categories[0].id
+        for wish in [moved, kept] { try await clients.wishes.save(wish) }
+
+        try await clients.categories.delete(food.id)
+        moved.categoryID = other.id
+        #expect(try await current(clients.wishes.observe(book.id)) == [moved, kept])
+        #expect(try await current(clients.categories.observe(book.id)) == categories.filter { $0 != food })
+        #expect(try await current(clients.categories.observe(otherBook.id)).count == CategoryPreset.allCases.count)
+        // すでにないカテゴリを消してもエラーにならない。
+        try await clients.categories.delete(food.id)
+
+        await #expect(throws: DomainError.validation(.otherCategoryIsRequired)) {
+            try await clients.categories.delete(other.id)
+        }
+        #expect(try await current(clients.categories.observe(book.id)).last == other)
+    }
+
     @Test func 読めない日付はエラーとして伝わる() async throws {
         let container = try LocalStore.makeContainer(at: .inMemory)
         let context = ModelContext(container)

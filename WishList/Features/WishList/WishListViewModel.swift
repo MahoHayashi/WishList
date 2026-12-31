@@ -173,6 +173,21 @@ final class WishListViewModel {
         if self.celebration == celebration { self.celebration = nil }
     }
 
+    // MARK: - カテゴリの削除
+
+    func wishCount(in category: Category) -> Int {
+        (wishes ?? []).count { $0.categoryID == category.id }
+    }
+
+    /// 削除したカテゴリのWishの移動先。名前は変えられていることがある。
+    var otherCategoryName: String {
+        categories.first(where: \.isOther)?.displayName ?? CategoryPreset.other.name
+    }
+
+    func delete(_ category: Category) async throws {
+        try await categoryClient.delete(category.id)
+    }
+
     // MARK: - 購読
 
     /// Wish、カテゴリ、思い出の変更を受け取り続ける。画面が閉じると終わる。

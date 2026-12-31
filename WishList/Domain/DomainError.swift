@@ -16,6 +16,7 @@ nonisolated enum ValidationError: Error, Equatable, Sendable {
     case periodEndsBeforeStart
     case tooManyPhotos
     case unreadablePhoto
+    case otherCategoryIsRequired
 }
 
 nonisolated extension DomainError: LocalizedError {
@@ -37,6 +38,7 @@ nonisolated extension ValidationError {
         case .periodEndsBeforeStart: "終了は開始と同じか、後の年月にしてください。"
         case .tooManyPhotos: "写真は\(WishMemory.maximumPhotoCount)枚まで追加できます。"
         case .unreadablePhoto: "この写真は読み込めませんでした。別の写真をお試しください。"
+        case .otherCategoryIsRequired: "ほかのカテゴリを削除したときの移動先になるため、このカテゴリは削除できません。"
         }
     }
 }

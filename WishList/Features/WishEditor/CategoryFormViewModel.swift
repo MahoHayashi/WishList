@@ -1,31 +1,46 @@
 import Foundation
 import Observation
 
-/// カテゴリを追加するシートの入力と保存を受け持つ。
+/// カテゴリを追加するシートと、名前を変えるシートの入力と保存を受け持つ。
 @MainActor
 @Observable
-final class CategoryAddViewModel {
+final class CategoryFormViewModel {
     var name = ""
     /// 保存に失敗したときのメッセージ。画面が閉じると`nil`に戻す。
     var saveErrorMessage: String?
     private(set) var isSaving = false
 
+    private let editingCategory: Category?
     private let bookID: UUID
     private let sortIndex: Int
     private let categoryClient: CategoryClient
     private let makeID: () -> UUID
 
+    /// 今あるカテゴリの名前を変える。
+    init(editing category: Category, categoryClient: CategoryClient) {
+        editingCategory = category
+        bookID = category.bookID
+        sortIndex = category.sortIndex
+        self.categoryClient = categoryClient
+        makeID = { UUID() }
+        name = category.name
+    }
+
+    /// 新しいカテゴリを追加する。
     init(
         bookID: UUID,
         sortIndex: Int,
         categoryClient: CategoryClient,
         makeID: @escaping () -> UUID = { UUID() }
     ) {
+        editingCategory = nil
         self.bookID = bookID
         self.sortIndex = sortIndex
         self.categoryClient = categoryClient
         self.makeID = makeID
     }
+
+    var isEditing: Bool { editingCategory != nil }
 
     var canSave: Bool {
         !isSaving && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -39,7 +54,10 @@ final class CategoryAddViewModel {
         defer { isSaving = false }
 
         do {
-            let category = try Category(id: makeID(), bookID: bookID, name: name, sortIndex: sortIndex)
+            // 最初からあるカテゴリも名前だけを変え、タグの色はそのままにする。
+            var category = try editingCategory
+                ?? Category(id: makeID(), bookID: bookID, name: name, sortIndex: sortIndex)
+            try category.rename(to: name)
             try await categoryClient.save(category)
             return category.id
         } catch {

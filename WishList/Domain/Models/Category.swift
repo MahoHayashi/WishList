@@ -41,6 +41,9 @@ nonisolated struct Category: Identifiable, Equatable, Sendable {
         return categories
     }
 
+    /// ほかのカテゴリを削除したとき、Wishの移動先になるカテゴリか。このカテゴリは削除できない。
+    var isOther: Bool { preset == .other }
+
     mutating func rename(to newName: String) throws(DomainError) {
         name = try newName.trimmedOrThrow(.emptyCategoryName)
     }
