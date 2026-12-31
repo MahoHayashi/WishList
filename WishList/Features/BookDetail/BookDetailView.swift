@@ -4,7 +4,8 @@ import SwiftUI
 struct BookDetailView: View {
     let book: WishBook
     let dependencies: AppDependencies
-    let moveToTrash: () -> Void
+    /// 削除を確認し、この画面が閉じ終わってから呼ぶ。
+    let delete: () -> Void
 
     /// Bingoの一覧から開いたBingo。
     private let bingoCardID: UUID?
@@ -12,20 +13,22 @@ struct BookDetailView: View {
     @State private var chapter: BookChapter
     @State private var wishListViewModel: WishListViewModel
     @State private var isEditing = false
-    @State private var isConfirmingTrash = false
+    @State private var isConfirmingDeletion = false
+    @State private var isDeleting = false
+    @Environment(\.dismiss) private var dismiss
 
     /// `bingoCardID`を渡すと、Bingoの章の、そのBingoのページから始める。
     init(
         book: WishBook,
         bingoCardID: UUID? = nil,
         dependencies: AppDependencies,
-        moveToTrash: @escaping () -> Void
+        delete: @escaping () -> Void
     ) {
         self.bingoCardID = bingoCardID
         _chapter = State(initialValue: bingoCardID == nil ? .wishList : .bingo)
         self.book = book
         self.dependencies = dependencies
-        self.moveToTrash = moveToTrash
+        self.delete = delete
         _wishListViewModel = State(initialValue: WishListViewModel(
             bookID: book.id,
             wishClient: dependencies.wishClient,
@@ -45,7 +48,7 @@ struct BookDetailView: View {
                         viewModel: wishListViewModel,
                         dependencies: dependencies,
                         editBook: { isEditing = true },
-                        trashBook: { isConfirmingTrash = true }
+                        deleteBook: { isConfirmingDeletion = true }
                     )
                 case .bingo: BingoView(book: book, cardID: bingoCardID, dependencies: dependencies)
                 }
@@ -63,11 +66,18 @@ struct BookDetailView: View {
         .fullScreenCover(isPresented: $isEditing) {
             BookCreationView(editing: book, bookClient: dependencies.bookClient)
         }
-        .alert("この本をゴミ箱に入れますか？", isPresented: $isConfirmingTrash) {
-            Button("ゴミ箱に入れる", role: .destructive, action: moveToTrash)
+        .alert("この本を削除しますか？", isPresented: $isConfirmingDeletion) {
+            Button("削除する", role: .destructive) {
+                isDeleting = true
+                dismiss()
+            }
             Button("キャンセル", role: .cancel) {}
         } message: {
-            Text("\(WishBook.trashRetentionDays)日以内なら、ゴミ箱から元に戻せます。")
+            Text("「\(book.title.replacing("\n", with: ""))」のWish、写真、コメント、Bingoもすべて削除され、元に戻せません。")
+        }
+        .onDisappear {
+            // 先に削除すると、閉じる途中の画面から中身が消えて見える。
+            if isDeleting { delete() }
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -105,7 +115,7 @@ private struct BookDetailPreview: View {
                 BookDetailView(
                     book: book,
                     dependencies: .preview(wishes: wishes, categories: categories, memories: WishMemory.samples(for: wishes)),
-                    moveToTrash: {}
+                    delete: {}
                 )
             }
         }

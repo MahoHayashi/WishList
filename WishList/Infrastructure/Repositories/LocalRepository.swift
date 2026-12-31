@@ -58,42 +58,21 @@ actor LocalRepository {
         notify(.categories)
     }
 
-    /// ゴミ箱の本を、結び付いたデータごと削除する。使わなくなった写真を返す。
+    /// 本を、結び付いたデータごと削除する。使わなくなった写真を返す。すでにないときは何もしない。
     func deleteBook(id: UUID) throws(DomainError) -> [WishPhoto] {
-        var photos: [WishPhoto] = []
+        var removed: [WishPhoto] = []
         try write {
-            guard let book = try first(#Predicate<WishBookRecord> { $0.id == id && $0.deletedAt != nil }) else {
-                throw DomainError.notFound
-            }
-            photos = try deleteBook(book)
+            guard let book = try first(#Predicate<WishBookRecord> { $0.id == id }) else { return }
+            let photos = try fetch(FetchDescriptor<WishPhotoRecord>(predicate: #Predicate { $0.bookID == id }))
+            removed = photos.map { $0.makePhoto() }
+            photos.forEach(modelContext.delete)
+            try fetch(FetchDescriptor<WishMemoryRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
+            try fetch(FetchDescriptor<WishRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
+            try fetch(FetchDescriptor<CategoryRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
+            try fetch(FetchDescriptor<BingoCardRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
+            modelContext.delete(book)
         }
         notifyAll()
-        return photos
-    }
-
-    /// ゴミ箱に入れてから30日たった本を削除する。使わなくなった写真を返す。
-    func deleteExpiredBooks(now: Date) throws(DomainError) -> [WishPhoto] {
-        var photos: [WishPhoto] = []
-        try write {
-            let trashed = try fetch(FetchDescriptor<WishBookRecord>(predicate: #Predicate { $0.deletedAt != nil }))
-            for book in trashed where try book.makeBook().isTrashExpired(at: now) {
-                photos += try deleteBook(book)
-            }
-        }
-        notifyAll()
-        return photos
-    }
-
-    private func deleteBook(_ book: WishBookRecord) throws -> [WishPhoto] {
-        let id = book.id
-        let photos = try fetch(FetchDescriptor<WishPhotoRecord>(predicate: #Predicate { $0.bookID == id }))
-        let removed = photos.map { $0.makePhoto() }
-        photos.forEach(modelContext.delete)
-        try fetch(FetchDescriptor<WishMemoryRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
-        try fetch(FetchDescriptor<WishRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
-        try fetch(FetchDescriptor<CategoryRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
-        try fetch(FetchDescriptor<BingoCardRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
-        modelContext.delete(book)
         return removed
     }
 
@@ -390,8 +369,7 @@ nonisolated extension BookClient {
             observe: { repository.observeBooks() },
             save: { try await repository.save($0) },
             // 先にデータベースから外す。逆にすると、失敗したときに写真だけがなくなる。
-            delete: { await photoStore.remove(try await repository.deleteBook(id: $0)) },
-            deleteExpired: { await photoStore.remove(try await repository.deleteExpiredBooks(now: $0)) }
+            delete: { await photoStore.remove(try await repository.deleteBook(id: $0)) }
         )
     }
 }

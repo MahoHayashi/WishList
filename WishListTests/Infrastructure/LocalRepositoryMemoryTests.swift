@@ -21,10 +21,10 @@ struct LocalRepositoryMemoryTests {
         return try #require(try await iterator.next())
     }
 
-    private func makeBook(deletedAt: Date? = nil) throws -> WishBook {
+    private func makeBook() throws -> WishBook {
         try WishBook(
             id: UUID(), title: "本", type: .personal, themeColor: .sage, decoration: .plain, period: nil,
-            createdAt: Date(timeIntervalSince1970: 0), updatedAt: Date(timeIntervalSince1970: 0), deletedAt: deletedAt
+            createdAt: Date(timeIntervalSince1970: 0), updatedAt: Date(timeIntervalSince1970: 0)
         )
     }
 
@@ -127,20 +127,17 @@ struct LocalRepositoryMemoryTests {
         await #expect(throws: DomainError.notFound) { try await dependencies.memoryClient.save(memory) }
     }
 
-    @Test func ゴミ箱の本を削除すると関連するデータがすべて消えほかの本は残る() async throws {
+    @Test func 本を削除すると関連するデータがすべて消えほかの本は残る() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let dependencies = try await makeDependencies()
-        var book = try makeBook()
+        let book = try makeBook()
         let other = try makeBook()
         _ = try await saveBookWithMemory(book, in: dependencies)
         let otherMemory = try await saveBookWithMemory(other, in: dependencies)
 
-        // ゴミ箱に入れる前は削除できない。
-        let bookID = book.id
-        await #expect(throws: DomainError.notFound) { try await dependencies.bookClient.delete(bookID) }
-        book.deletedAt = Date(timeIntervalSince1970: 100)
-        try await dependencies.bookClient.save(book)
         #expect(try fileCount() == 8)
+        try await dependencies.bookClient.delete(book.id)
+        // もう一度削除しても、エラーにもほかの本にも影響しない。
         try await dependencies.bookClient.delete(book.id)
 
         #expect(try await current(dependencies.bookClient.observe()) == [other])
@@ -151,17 +148,5 @@ struct LocalRepositoryMemoryTests {
         #expect(try await current(dependencies.memoryClient.observe(other.id)) == [otherMemory])
         #expect(try await current(dependencies.memoryClient.observeAll()) == [otherMemory])
         #expect(try fileCount() == 4)
-    }
-
-    @Test func ゴミ箱に入れて30日たった本だけを削除する() async throws {
-        let dependencies = try await makeDependencies()
-        let now = Date(timeIntervalSince1970: 100 * 86_400)
-        let expired = try makeBook(deletedAt: Date(timeIntervalSince1970: 70 * 86_400))
-        let recent = try makeBook(deletedAt: Date(timeIntervalSince1970: 70 * 86_400 + 1))
-        let kept = try makeBook()
-        for book in [expired, recent, kept] { try await dependencies.bookClient.save(book) }
-
-        try await dependencies.bookClient.deleteExpired(now)
-        #expect(Set(try await current(dependencies.bookClient.observe()).map(\.id)) == [recent.id, kept.id])
     }
 }

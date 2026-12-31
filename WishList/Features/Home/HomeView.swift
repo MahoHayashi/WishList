@@ -8,8 +8,6 @@ struct HomeView: View {
     @State private var createdBookID: UUID?
     /// 開いている本。`nil`は本棚を表示している。
     @State private var openedBookID: UUID?
-    @State private var isShowingTrash = false
-    @Environment(\.scenePhase) private var scenePhase
     private let dependencies: AppDependencies
 
     init(dependencies: AppDependencies) {
@@ -28,31 +26,24 @@ struct HomeView: View {
                     // idから引くことで、本を編集したときに開いている画面にも反映される。
                     if let book = viewModel.book(id: id) {
                         BookDetailView(book: book, dependencies: dependencies) {
-                            openedBookID = nil
-                            Task { await viewModel.moveToTrash(book) }
+                            Task { await viewModel.delete(book) }
                         }
                     }
-                }
-                .navigationDestination(isPresented: $isShowingTrash) {
-                    TrashView(bookClient: dependencies.bookClient)
                 }
         }
         .tint(AppColor.textStrong)
         // 本を開いている間も変更を受け取れるよう、NavigationStackの外側に付ける。
         .task(id: viewModel.attempt) { await viewModel.observe() }
-        .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { Task { await viewModel.deleteExpiredBooks() } }
-        }
         .alert(
-            "ゴミ箱に入れられませんでした",
+            "削除できませんでした",
             isPresented: Binding(
-                get: { viewModel.trashErrorMessage != nil },
-                set: { if !$0 { viewModel.trashErrorMessage = nil } }
+                get: { viewModel.deleteErrorMessage != nil },
+                set: { if !$0 { viewModel.deleteErrorMessage = nil } }
             )
         ) {
             Button("OK") {}
         } message: {
-            Text(viewModel.trashErrorMessage ?? "")
+            Text(viewModel.deleteErrorMessage ?? "")
         }
     }
 
@@ -69,7 +60,6 @@ struct HomeView: View {
                     .padding(.trailing, AppSpacing.screenHorizontal + AppSize.minimumTapTarget + AppSpacing.cardGap)
                 // 本棚は画面の端まで広げるため、左右の余白は中身ごとに付ける。
                 content
-                if viewModel.phase == .loaded, viewModel.trashedBookCount > 0 { trashButton }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, AppSpacing.section)
@@ -84,35 +74,6 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $isCreatingBook) {
             BookCreationView(bookClient: dependencies.bookClient) { createdBookID = $0 }
         }
-    }
-
-    /// プロフィールの画面ができるまでの、ゴミ箱の入口。
-    private var trashButton: some View {
-        Button {
-            isShowingTrash = true
-        } label: {
-            HStack(spacing: AppSpacing.formInner) {
-                Image(systemName: "trash")
-                Text("ゴミ箱")
-                Spacer()
-                Text("\(viewModel.trashedBookCount)冊")
-                    .font(AppFont.caption.font)
-                    .foregroundStyle(AppColor.textSub)
-                Image(systemName: "chevron.right")
-                    .font(AppFont.caption.font)
-                    .foregroundStyle(AppColor.textSub)
-            }
-            .font(AppFont.button.font)
-            .foregroundStyle(AppColor.text)
-            .padding(.horizontal, AppSpacing.cardPadding)
-            .frame(minHeight: AppSize.inputHeight)
-            .background(AppColor.surface, in: .rect(cornerRadius: AppRadius.input))
-            .overlay { RoundedRectangle(cornerRadius: AppRadius.input).strokeBorder(AppColor.line) }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, AppSpacing.screenHorizontal)
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -254,8 +215,7 @@ private struct BookshelfSection: View {
         bookClient: BookClient(
             observe: { AsyncThrowingStream { $0.finish(throwing: DomainError.storage) } },
             save: { _ in },
-            delete: { _ in },
-            deleteExpired: { _ in }
+            delete: { _ in }
         ),
         wishClient: preview.wishClient,
         categoryClient: preview.categoryClient,

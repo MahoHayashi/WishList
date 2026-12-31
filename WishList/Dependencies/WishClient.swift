@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 一覧はどれも`sortIndex`の順。最初に今の一覧を流し、変更のたびに新しい一覧を流す。
 nonisolated struct WishClient: Sendable {
-    /// すべての本のWish。ゴミ箱の本のWishも含む。
+    /// すべての本のWish。
     var observeAll: @Sendable () -> AsyncThrowingStream<[Wish], any Error>
     /// 指定した本のWish。
     var observe: @Sendable (_ bookID: UUID) -> AsyncThrowingStream<[Wish], any Error>

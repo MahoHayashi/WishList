@@ -26,12 +26,11 @@ final class BingoListViewModel {
 
     /// 本、Bingo、Wishがすべてそろうまでは`loading`。
     private(set) var phase = Phase.loading
-    /// ゴミ箱に入れられなかったときのメッセージ。画面が閉じると`nil`に戻す。
-    var trashErrorMessage: String?
+    /// 本を削除できなかったときのメッセージ。画面が閉じると`nil`に戻す。
+    var deleteErrorMessage: String?
     /// 値を変えると、画面が購読をやり直す。
     private(set) var attempt = 0
 
-    /// ゴミ箱の本も含む。
     private var books: [WishBook]?
     private var cards: [BingoCard]?
     private var wishesByBook: [UUID: [Wish]]?
@@ -39,24 +38,21 @@ final class BingoListViewModel {
     private let bookClient: BookClient
     private let bingoClient: BingoClient
     private let wishClient: WishClient
-    private let now: () -> Date
 
     init(
         bookClient: BookClient,
         bingoClient: BingoClient,
-        wishClient: WishClient,
-        now: @escaping () -> Date = { .now }
+        wishClient: WishClient
     ) {
         self.bookClient = bookClient
         self.bingoClient = bingoClient
         self.wishClient = wishClient
-        self.now = now
     }
 
-    /// 本棚と同じ本の順。同じ本の中では作った順。ゴミ箱の本と、共有の本のBingoは含まない。
+    /// 本棚と同じ本の順。同じ本の中では作った順。共有の本のBingoは含まない。
     var items: [Item] {
         let cardsByBook = Dictionary(grouping: cards ?? [], by: \.bookID)
-        return (books ?? []).filter { $0.deletedAt == nil && $0.type == .personal }.flatMap { book in
+        return (books ?? []).filter { $0.type == .personal }.flatMap { book in
             (cardsByBook[book.id] ?? []).enumerated().map { index, card in
                 Item(
                     card: card,
@@ -68,16 +64,17 @@ final class BingoListViewModel {
         }
     }
 
-    /// 開いている本。閉じる途中でも表示が消えないよう、ゴミ箱に入れた直後の本も返す。
+    /// 開いている本。
     func book(id: UUID) -> WishBook? {
         books?.first { $0.id == id }
     }
 
-    func moveToTrash(_ book: WishBook) async {
+    /// 本を、中のWishや写真ごと削除する。元には戻せない。
+    func delete(_ book: WishBook) async {
         do {
-            try await bookClient.moveToTrash(book, at: now())
+            try await bookClient.delete(book.id)
         } catch {
-            trashErrorMessage = error.localizedDescription
+            deleteErrorMessage = error.localizedDescription
         }
     }
 

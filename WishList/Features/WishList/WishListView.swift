@@ -7,7 +7,7 @@ struct WishListView: View {
     private let theme: BookThemeColor
     private let dependencies: AppDependencies
     private let editBook: () -> Void
-    private let trashBook: () -> Void
+    private let deleteBook: () -> Void
 
     @State private var isAddingWish = false
     @State private var isAddingCategory = false
@@ -36,10 +36,10 @@ struct WishListView: View {
         viewModel: WishListViewModel,
         dependencies: AppDependencies,
         editBook: @escaping () -> Void,
-        trashBook: @escaping () -> Void
+        deleteBook: @escaping () -> Void
     ) {
         self.editBook = editBook
-        self.trashBook = trashBook
+        self.deleteBook = deleteBook
         bookID = book.id
         theme = book.themeColor
         self.viewModel = viewModel
@@ -185,7 +185,7 @@ struct WishListView: View {
     private var bookMenu: some View {
         Menu {
             Button("本を編集", systemImage: "pencil", action: editBook)
-            Button("ゴミ箱に入れる", systemImage: "trash", role: .destructive, action: trashBook)
+            Button("削除する", systemImage: "trash", role: .destructive, action: deleteBook)
         } label: {
             Label("本の操作", systemImage: "ellipsis")
         }

@@ -9,8 +9,7 @@ nonisolated extension BookClient {
         BookClient(
             observe: { AsyncThrowingStream { $0.yield(books) } },
             save: { _ in },
-            delete: { _ in },
-            deleteExpired: { _ in }
+            delete: { _ in }
         )
     }
 }

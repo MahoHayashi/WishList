@@ -12,7 +12,8 @@ nonisolated extension WishBookRecord {
             endMonth: book.period?.end.string,
             createdAt: book.createdAt,
             updatedAt: book.updatedAt,
-            deletedAt: book.deletedAt
+            // 以前のゴミ箱で使っていた項目。もう使わないが、保存する形を変えないために残している。
+            deletedAt: nil
         )
     }
 
@@ -24,7 +25,6 @@ nonisolated extension WishBookRecord {
         startMonth = book.period?.start.string
         endMonth = book.period?.end.string
         updatedAt = book.updatedAt
-        deletedAt = book.deletedAt
     }
 
     /// 保存された値が読めないときは、別の値で補わずにエラーにする。
@@ -42,8 +42,7 @@ nonisolated extension WishBookRecord {
             decoration: decoration,
             period: makePeriod(),
             createdAt: createdAt,
-            updatedAt: updatedAt,
-            deletedAt: deletedAt
+            updatedAt: updatedAt
         )
     }
 

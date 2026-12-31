@@ -7,10 +7,10 @@ struct CalendarViewModelTests {
     /// 日本時間では2026年12月31日0時。
     private let now = Date(timeIntervalSince1970: 1_798_642_800)
 
-    private func makeBook(deletedAt: Date? = nil) throws -> WishBook {
+    private func makeBook() throws -> WishBook {
         try WishBook(
             id: UUID(), title: "本", type: .personal, themeColor: .sage, decoration: .plain, period: nil,
-            createdAt: now, updatedAt: now, deletedAt: deletedAt
+            createdAt: now, updatedAt: now
         )
     }
 
@@ -81,15 +81,13 @@ struct CalendarViewModelTests {
         #expect(viewModel.selectedDate == other)
     }
 
-    @Test func ゴミ箱の本を除いて予定と写真を出す() async throws {
+    @Test func 予定と写真を出す() async throws {
         let book = try makeBook()
-        let trashed = try makeBook(deletedAt: now)
         let planned = try makeWish(in: book, planned: "2026-12-31")
         let completed = try makeWish(in: book, completed: "2026-12-06")
-        let hidden = try makeWish(in: trashed, planned: "2026-12-31")
         var memory = WishMemory(for: completed)
         try memory.add(.sample())
-        let viewModel = try makeViewModel(books: [book, trashed], wishes: [planned, completed, hidden], memories: [memory])
+        let viewModel = try makeViewModel(books: [book], wishes: [planned, completed], memories: [memory])
         await viewModel.observe()
 
         #expect(viewModel.phase == .loaded)
@@ -146,13 +144,13 @@ struct CalendarViewModelTests {
         #expect(client.load() == CalendarFilter())
     }
 
-    @Test func 絞り込んだ本がゴミ箱に入るとすべての本に戻る() async throws {
-        let trashed = try makeBook(deletedAt: now)
+    @Test func 絞り込んだ本が削除されるとすべての本に戻る() async throws {
+        let deleted = try makeBook()
         let book = try makeBook()
         var client = CalendarFilterClient.preview
-        client.load = { [id = trashed.id] in CalendarFilter(bookID: id) }
+        client.load = { [id = deleted.id] in CalendarFilter(bookID: id) }
         let viewModel = try makeViewModel(
-            books: [trashed, book], wishes: [makeWish(in: book, planned: "2026-12-31")], filterClient: client
+            books: [book], wishes: [makeWish(in: book, planned: "2026-12-31")], filterClient: client
         )
         await viewModel.observe()
         #expect(viewModel.selectedBookID == nil)

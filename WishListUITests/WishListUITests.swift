@@ -129,9 +129,9 @@ final class WishListUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["まだWishがありません"].waitForExistence(timeout: 5))
     }
 
-    /// 達成したWishに思い出を残し、本を編集してゴミ箱に入れ、元に戻せること。
+    /// 達成したWishに思い出を残し、本を確認してから削除できること。
     @MainActor
-    func testMemoryAndTrash() throws {
+    func testMemoryAndDeleteBook() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-inMemoryStore"]
         app.launch()
@@ -170,15 +170,14 @@ final class WishListUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["本の操作"].waitForExistence(timeout: 5))
         app.buttons["本の操作"].tap()
-        app.buttons["ゴミ箱に入れる"].tap()
-        app.alerts.buttons["ゴミ箱に入れる"].tap()
+        app.buttons["削除する"].tap()
+        app.alerts.buttons["キャンセル"].tap()
+        XCTAssertTrue(app.buttons["Seaの達成"].waitForExistence(timeout: 5))
+        app.buttons["本の操作"].tap()
+        app.buttons["削除する"].tap()
+        app.alerts.buttons["削除する"].tap()
         XCTAssertTrue(app.staticTexts["まだ本がありません"].waitForExistence(timeout: 5))
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'ゴミ箱'")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["Tripを元に戻す"].waitForExistence(timeout: 5))
-        app.buttons["Tripを元に戻す"].tap()
-        XCTAssertTrue(app.staticTexts["ゴミ箱は空です"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.buttons["Trip"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Trip"].exists)
     }
 
     /// カレンダーで本を選んでWishを追加すると、その本のWishListにも入ること。
