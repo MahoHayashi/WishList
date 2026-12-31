@@ -260,6 +260,7 @@ private struct BookshelfSection: View {
         wishClient: preview.wishClient,
         categoryClient: preview.categoryClient,
         memoryClient: preview.memoryClient,
+        bingoClient: preview.bingoClient,
         photoClient: preview.photoClient,
         calendarFilterClient: .preview
     ))

@@ -7,13 +7,15 @@ nonisolated extension AppDependencies {
         books: [WishBook] = [],
         wishes: [Wish] = [],
         categories: [Category] = [],
-        memories: [WishMemory] = []
+        memories: [WishMemory] = [],
+        bingoCards: [BingoCard] = []
     ) -> AppDependencies {
         AppDependencies(
             bookClient: .preview(books),
             wishClient: .preview(wishes),
             categoryClient: .preview(categories),
             memoryClient: .preview(memories),
+            bingoClient: .preview(bingoCards),
             photoClient: .preview,
             calendarFilterClient: .preview
         )

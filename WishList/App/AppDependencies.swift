@@ -7,6 +7,7 @@ nonisolated struct AppDependencies: Sendable {
     let wishClient: WishClient
     let categoryClient: CategoryClient
     let memoryClient: MemoryClient
+    let bingoClient: BingoClient
     let photoClient: PhotoClient
     let calendarFilterClient: CalendarFilterClient
 
@@ -65,6 +66,7 @@ nonisolated extension AppDependencies {
             wishClient: .local(repository, photoStore: photoStore),
             categoryClient: .local(repository),
             memoryClient: .local(repository, photoStore: photoStore),
+            bingoClient: .local(repository),
             photoClient: .local(photoStore),
             calendarFilterClient: calendarFilterClient
         )
