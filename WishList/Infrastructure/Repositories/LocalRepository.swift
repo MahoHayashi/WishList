@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 import SwiftData
 
-/// 個人の本、Wish、カテゴリ、思い出を端末内に保存する。
+/// 個人の本、Wish、カテゴリ、思い出、Bingoを端末内に保存する。
 ///
 /// 変更をすべての画面に知らせるため、アプリの中で1つだけ作って使い回す。
 @ModelActor
@@ -13,6 +13,7 @@ actor LocalRepository {
         case wishes
         case categories
         case memories
+        case bingoCards
     }
 
     private struct Observer {
@@ -91,6 +92,7 @@ actor LocalRepository {
         try fetch(FetchDescriptor<WishMemoryRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
         try fetch(FetchDescriptor<WishRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
         try fetch(FetchDescriptor<CategoryRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
+        try fetch(FetchDescriptor<BingoCardRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
         modelContext.delete(book)
         return removed
     }
@@ -128,11 +130,12 @@ actor LocalRepository {
         notify(.wishes)
     }
 
-    /// 思い出も一緒に削除する。使わなくなった写真を返す。
+    /// 思い出も一緒に削除し、Bingoのマスは空ける。使わなくなった写真を返す。
     func deleteWish(id: UUID) throws(DomainError) -> [WishPhoto] {
         var removed: [WishPhoto] = []
         try write {
             if let record = try first(#Predicate<WishRecord> { $0.id == id }) {
+                try removeFromBingoCards(record)
                 modelContext.delete(record)
             }
             if let memory = try first(#Predicate<WishMemoryRecord> { $0.wishID == id }) {
@@ -144,7 +147,18 @@ actor LocalRepository {
         }
         notify(.wishes)
         notify(.memories)
+        notify(.bingoCards)
         return removed
+    }
+
+    private func removeFromBingoCards(_ wish: WishRecord) throws {
+        let bookID = wish.bookID
+        for record in try fetch(FetchDescriptor<BingoCardRecord>(predicate: #Predicate { $0.bookID == bookID })) {
+            var card = try record.makeCard()
+            guard card.placedWishIDs.contains(wish.id) else { continue }
+            card.remove(wish.id)
+            record.update(from: card)
+        }
     }
 
     // MARK: - 思い出
@@ -258,6 +272,47 @@ actor LocalRepository {
         notify(.categories)
     }
 
+    // MARK: - Bingo
+
+    /// `bookID`が`nil`のときは、すべての本のBingoを流す。
+    nonisolated func observeBingoCards(bookID: UUID?) -> AsyncThrowingStream<[BingoCard], any Error> {
+        observe(.bingoCards) { repository in
+            var descriptor = FetchDescriptor<BingoCardRecord>(sortBy: [SortDescriptor(\.createdAt)])
+            if let bookID { descriptor.predicate = #Predicate { $0.bookID == bookID } }
+            return try repository.fetch(descriptor).map { try $0.makeCard() }
+        }
+    }
+
+    func save(_ card: BingoCard) throws(DomainError) {
+        let id = card.id
+        let bookID = card.bookID
+        try write {
+            guard try first(#Predicate<WishBookRecord> { $0.id == bookID }) != nil else {
+                throw DomainError.notFound
+            }
+            let wishes = try fetch(FetchDescriptor<WishRecord>(predicate: #Predicate { $0.bookID == bookID }))
+            guard card.placedWishIDs.isSubset(of: wishes.map(\.id)) else { throw DomainError.notFound }
+
+            if let record = try first(#Predicate<BingoCardRecord> { $0.id == id }) {
+                // 大きさは後から変えられない。マスの数だけ変わると、読み込めなくなる。
+                guard record.size == card.size.rawValue, record.hasFreeCenter == card.hasFreeCenter else {
+                    throw DomainError.validation(.invalidBingoLayout)
+                }
+                record.update(from: card)
+            } else {
+                modelContext.insert(BingoCardRecord(card))
+            }
+        }
+        notify(.bingoCards)
+    }
+
+    func deleteBingoCard(id: UUID) throws(DomainError) {
+        try write {
+            if let record = try first(#Predicate<BingoCardRecord> { $0.id == id }) { modelContext.delete(record) }
+        }
+        notify(.bingoCards)
+    }
+
     // MARK: - 読み書きの共通部分
 
     private func fetch<Record: PersistentModel>(_ descriptor: FetchDescriptor<Record>) throws -> [Record] {
@@ -319,7 +374,7 @@ actor LocalRepository {
     }
 
     private func notifyAll() {
-        for subject in [Subject.books, .wishes, .categories, .memories] { notify(subject) }
+        for subject in [Subject.books, .wishes, .categories, .memories, .bingoCards] { notify(subject) }
     }
 
     private func notify(_ subject: Subject) {
@@ -368,6 +423,17 @@ nonisolated extension CategoryClient {
             observe: { repository.observeCategories(bookID: $0) },
             save: { try await repository.save($0) },
             delete: { try await repository.deleteCategory(id: $0) }
+        )
+    }
+}
+
+nonisolated extension BingoClient {
+    static func local(_ repository: LocalRepository) -> BingoClient {
+        BingoClient(
+            observeAll: { repository.observeBingoCards(bookID: nil) },
+            observe: { repository.observeBingoCards(bookID: $0) },
+            save: { try await repository.save($0) },
+            delete: { try await repository.deleteBingoCard(id: $0) }
         )
     }
 }

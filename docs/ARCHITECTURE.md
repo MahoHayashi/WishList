@@ -215,15 +215,14 @@ IDはクライアント生成UUIDを基本とし、FirestoreのユーザーIDは
 | WishPhoto | id, wishID, storageRef, thumbnailRef, sortIndex |
 | PersonalComment | wishID, authorID, text, updatedAt |
 | Category | id, bookID, name, emoji, preset, sortIndex |
-| BingoCard | id, bookID, title, size, hasFreeCenter, template, cells, revision |
-| BingoCell | position, wishID（nullable） |
+| BingoCard | id, bookID, size, hasFreeCenter, wishIDs（空きマスとFREEはnil）, createdAt, updatedAt |
 | Invitation | id, bookID, tokenHash, status, expiresAt, createdBy |
 
 ### 関連と制約
 
 - WishBook 1:N Wish / Category / BingoCard / Membership。
 - Wish 1:0..1 WishMemory、1:0..5 WishPhoto、1:N PersonalComment（著者ごとに1件）。
-- BingoCardのcellsは最大25件の固定長配列として保持。FREEは中央位置とhasFreeCenterから判定し、wishIDを割り当てない。
+- BingoCardのwishIDsは、左上から順に並べた最大25件の固定長配列として保持。FREEは中央位置とhasFreeCenterから判定し、wishIDを割り当てない。
 - Wishの`isCompleted`は保存せず、`completedDate`があるかどうかから求める。達成を取り消すと`completedDate`は消える。再達成時は前の日付を戻さず、その日の日付にする。
 - Categoryの`preset`は最初から用意するカテゴリの種類。独自カテゴリでは空にする。
 - Wishのカテゴリは同じ本に属するもののみ。カテゴリ削除時はOtherへ移動する。
@@ -284,11 +283,11 @@ invitations/{invitationId}          # サーバー専用
 
 BingoEngineは純粋なSwiftロジックとし、UIやDBから分離する。
 
-- sizeは3/4/5。cells.countはsize²。FREEは3/5の中央のみ。
+- sizeは3/4/5。wishIDs.countはsize²。FREEは3/5の中央のみ。
 - 配置候補は同一bookIDのWish。重複ID禁止。ランダム配置は重複なし抽選。
 - 空欄または存在しないWishは未達成。FREEは常に達成。
 - 行・列・主対角線・副対角線を列挙し、全セル達成のラインID集合を返す。
-- Wish達成数の分母はFREEを除いた必要マス数とし、空欄は未達成として扱う案。配置不足での新規保存可否はspec.mdの未決定事項。
+- Wish達成数の分母はFREEを除いた必要マス数とし、空欄は未達成として扱う。1マス以上置いてあれば保存できる（作成画面で確かめる）。
 - 更新前後のライン集合の差分で新規達成を判定。初回購読時や単なる画面再表示では演出しない。複数ラインは一回の演出にまとめる。
 - 共有通知はサーバー側でも同じ判定規則を実装し、イベントIDで重複送信を抑制する。Swift/TypeScript間の共通テストケースを用意する。
 
@@ -403,7 +402,6 @@ CIではPRごとにビルド・単体テストを実行し、共有フェーズ�
 | 退出・譲渡・アカウント削除 | 過去投稿の扱いを含め共有版前に確定 |
 | 招待 | 期限・コード長・再利用・取消・名前/ID検索の要否 |
 | Wish達成取り消し | 個人本では思い出を残す案で実装（再達成日はその日の日付に決定） |
-| Bingo | 配置不足時の保存、再成立演出、複数カードUI |
 | バックアップ | エクスポート、端末移行、復元保証の範囲 |
 | 費用 | Firebaseの利用量・料金・リージョンを実装前に確認 |
 | UI | 本内TabBar、Memories/Summaryの導線、ダークモード |
