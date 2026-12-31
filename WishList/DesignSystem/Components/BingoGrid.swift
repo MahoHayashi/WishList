@@ -5,6 +5,13 @@ import SwiftUI
 /// `result`を渡すと、達成したマスとそろったラインも描く。`tapCell`を渡すと、FREE以外のマスを押せる。
 /// `cellMenu`も渡すと、Wishのあるマスは、押したときにメニューを出す。
 struct BingoGrid<CellMenu: View>: View {
+    enum Style {
+        /// 本のページに置く、Wishのタイトルが読める表。
+        case page
+        /// 一覧のカードに置く、文字のない小さな表。
+        case mini
+    }
+
     let card: BingoCard
     var result: BingoResult?
     /// 置いてあるWishのタイトル。
@@ -12,10 +19,32 @@ struct BingoGrid<CellMenu: View>: View {
     var tapCell: ((_ position: Int) -> Void)?
     /// めくっている間の画像に描くとき。メニューは画像にできないので、見た目だけを描く。
     var isImage = false
+    var style = Style.page
     var cellMenu: ((_ wishID: UUID, _ position: Int) -> CellMenu)?
 
     private var side: Int { card.size.rawValue }
-    private var spacing: CGFloat { card.size == .three ? AppSpacing.bingoCell : AppSpacing.bingoCellDense }
+    private var isLarge: Bool { card.size == .three }
+
+    private var spacing: CGFloat {
+        switch style {
+        case .page: isLarge ? AppSpacing.bingoCell : AppSpacing.bingoCellDense
+        case .mini: isLarge ? AppSpacing.bingoMiniCell : AppSpacing.bingoMiniCellDense
+        }
+    }
+
+    private var checkSize: CGFloat {
+        switch style {
+        case .page: isLarge ? AppSize.bingoCheck : AppSize.bingoCheckDense
+        case .mini: isLarge ? AppSize.bingoMiniCheck : AppSize.bingoMiniCheckDense
+        }
+    }
+
+    private var cornerRadius: CGFloat {
+        switch style {
+        case .page: AppRadius.bingoCell
+        case .mini: isLarge ? AppRadius.bingoMiniCell : AppRadius.bingoMiniCellDense
+        }
+    }
 
     var body: some View {
         Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
@@ -31,7 +60,7 @@ struct BingoGrid<CellMenu: View>: View {
         .background {
             if let result, !result.lines.isEmpty {
                 BingoLinesShape(lines: result.lines, size: card.size)
-                    .stroke(AppColor.accent, lineWidth: 8)
+                    .stroke(AppColor.accent, lineWidth: style == .page ? 8 : 5)
                     .accessibilityHidden(true)
             }
         }
@@ -46,7 +75,9 @@ struct BingoGrid<CellMenu: View>: View {
             content: content(at: position),
             color: color(at: position),
             font: font,
-            checkSize: card.size == .three ? AppSize.bingoCheck : AppSize.bingoCheckDense,
+            checkSize: checkSize,
+            cornerRadius: cornerRadius,
+            showsText: style == .page,
             showsPlus: tapCell != nil,
             isInLine: isInLine(position)
         )
@@ -110,6 +141,11 @@ extension BingoGrid where CellMenu == EmptyView {
     ) {
         self.init(card: card, result: result, title: title, tapCell: tapCell, isImage: false, cellMenu: nil)
     }
+
+    /// 文字のない小さな表。
+    init(mini card: BingoCard, result: BingoResult) {
+        self.init(card: card, result: result, title: { _ in "" }, tapCell: nil, style: .mini, cellMenu: nil)
+    }
 }
 
 /// Bingoの1マス。
@@ -124,10 +160,12 @@ private struct BingoCell: View {
     let color: Color
     let font: Font
     let checkSize: CGFloat
+    let cornerRadius: CGFloat
+    let showsText: Bool
     let showsPlus: Bool
     let isInLine: Bool
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: AppRadius.bingoCell) }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: cornerRadius) }
 
     var body: some View {
         // 中身の大きさでマスの形が変わらないよう、正方形の上に重ねる。
@@ -136,7 +174,7 @@ private struct BingoCell: View {
             .overlay { inside }
             .clipShape(shape)
             .overlay {
-                if isInLine { shape.strokeBorder(AppColor.accent, lineWidth: 2.5) }
+                if isInLine { shape.strokeBorder(AppColor.accent, lineWidth: showsText ? 2.5 : 2) }
             }
             .contentShape(shape)
     }
@@ -161,9 +199,11 @@ private struct BingoCell: View {
                         FlowerIllustration(
                             petal: Color(.Palette.Illustration.stampPink),
                             center: Color(.Palette.Illustration.flowerGold),
-                            size: 26
+                            size: showsText ? 26 : checkSize * 1.3
                         )
-                        Text("FREE").font(font).foregroundStyle(AppColor.textStrong).lineLimit(1).minimumScaleFactor(0.7)
+                        if showsText {
+                            Text("FREE").font(font).foregroundStyle(AppColor.textStrong).lineLimit(1).minimumScaleFactor(0.7)
+                        }
                     }
                 }
         case .wish(let title, let isCompleted):
@@ -176,14 +216,16 @@ private struct BingoCell: View {
                             .frame(width: checkSize, height: checkSize)
                             .background(AppColor.sage, in: .circle)
                     }
-                    Text(title)
-                        .font(font)
-                        .foregroundStyle(AppColor.textStrong)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3)
-                        .minimumScaleFactor(0.8)
+                    if showsText {
+                        Text(title)
+                            .font(font)
+                            .foregroundStyle(AppColor.textStrong)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(3)
+                            .minimumScaleFactor(0.8)
+                    }
                 }
-                .padding(4)
+                .padding(showsText ? 4 : 0)
             }
         }
     }

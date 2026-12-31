@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// 下部のタブで、本棚とカレンダーを切り替える。切り替えても、それぞれの画面の状態は残る。
-///
-/// Bingoのタブは、画面ができたら足す。
+/// 下部のタブで、本棚、Bingoの一覧、カレンダーを切り替える。切り替えても、それぞれの画面の状態は残る。
 struct MainTabView: View {
     private enum Tab: Hashable {
         case home
+        case bingo
         case calendar
     }
 
@@ -19,6 +18,9 @@ struct MainTabView: View {
             HomeView(dependencies: dependencies)
                 .tabItem { Label("Home", systemImage: "book") }
                 .tag(Tab.home)
+            BingoListView(dependencies: dependencies)
+                .tabItem { Label("Bingo", systemImage: "square.grid.3x3") }
+                .tag(Tab.bingo)
             CalendarView(dependencies: dependencies)
                 .tabItem { Label("Calendar", systemImage: "calendar") }
                 .tag(Tab.calendar)

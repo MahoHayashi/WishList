@@ -1,0 +1,236 @@
+import SwiftUI
+
+/// 下部のタブ「Bingo」。すべての本のBingoを並べる。
+struct BingoListView: View {
+    /// 開いているBingo。Bingoを消しても本の画面が残るよう、本のidも持つ。
+    private struct OpenedCard: Hashable {
+        let cardID: UUID
+        let bookID: UUID
+    }
+
+    @State private var viewModel: BingoListViewModel
+    @State private var opened: OpenedCard?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private let dependencies: AppDependencies
+
+    init(dependencies: AppDependencies) {
+        self.dependencies = dependencies
+        _viewModel = State(initialValue: BingoListViewModel(
+            bookClient: dependencies.bookClient,
+            bingoClient: dependencies.bingoClient,
+            wishClient: dependencies.wishClient
+        ))
+    }
+
+    var body: some View {
+        NavigationStack {
+            list
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(item: $opened) { opened in
+                    // idから引くことで、本を編集したときに開いている画面にも反映される。
+                    if let book = viewModel.book(id: opened.bookID) {
+                        BookDetailView(book: book, bingoCardID: opened.cardID, dependencies: dependencies) {
+                            self.opened = nil
+                            Task { await viewModel.moveToTrash(book) }
+                        }
+                    }
+                }
+        }
+        .tint(AppColor.textStrong)
+        // 本を開いている間も変更を受け取れるよう、NavigationStackの外側に付ける。
+        .task(id: viewModel.attempt) { await viewModel.observe() }
+        .alert(
+            "ゴミ箱に入れられませんでした",
+            isPresented: Binding(
+                get: { viewModel.trashErrorMessage != nil },
+                set: { if !$0 { viewModel.trashErrorMessage = nil } }
+            )
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(viewModel.trashErrorMessage ?? "")
+        }
+    }
+
+    private var list: some View {
+        ScrollView {
+            content
+                .frame(maxWidth: .infinity)
+                .padding(.top, AppSpacing.section)
+                .padding(.horizontal, AppSpacing.screenHorizontal)
+                .padding(.bottom, AppSpacing.section)
+        }
+        // スクロールした内容が、時刻や電池の表示と重ならないようにする。
+        .topBar {
+            Text("Bingo")
+                .font(AppFont.screenTitle.font)
+                .foregroundStyle(AppColor.textStrong)
+                .frame(maxWidth: .infinity, minHeight: AppSize.minimumTapTarget, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, AppSpacing.screenHorizontal)
+        }
+        .background(AppColor.background)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch viewModel.phase {
+        case .loading:
+            // 端末内の読み込みはすぐ終わるため、ちらつく表示は出さない。
+            EmptyView()
+        case .failed(let message):
+            ErrorRetryView(message: message, retry: viewModel.retry)
+        case .loaded where viewModel.items.isEmpty:
+            VStack(spacing: AppSpacing.formInner) {
+                Text("まだBingoがありません")
+                    .font(AppFont.input.font)
+                Text("本を開いて、右の「Bingo」の付箋から作れます")
+                    .font(AppFont.caption.font)
+            }
+            .foregroundStyle(AppColor.textSub)
+            .multilineTextAlignment(.center)
+            .padding(.top, AppSpacing.emptyStateTop)
+        case .loaded:
+            LazyVGrid(columns: columns, spacing: AppSpacing.bingoCardRow) {
+                ForEach(viewModel.items) { item in
+                    Button {
+                        opened = OpenedCard(cardID: item.card.id, bookID: item.book.id)
+                    } label: {
+                        BingoSummaryCard(item: item)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Bingoを開く")
+                }
+            }
+        }
+    }
+
+    /// 文字が大きいときは、本の名前が読めるように1列にする。
+    private var columns: [GridItem] {
+        Array(
+            repeating: GridItem(.flexible(), spacing: AppSpacing.bingoCardColumn),
+            count: dynamicTypeSize.isAccessibilitySize ? 1 : 2
+        )
+    }
+}
+
+/// 一覧のカード。小さな表、本の名前、そろったラインの数。
+private struct BingoSummaryCard: View {
+    let item: BingoListViewModel.Item
+
+    private var lineCount: Int { item.result.lines.count }
+    private var progress: WishProgress { item.result.progress }
+    private var title: String { item.book.title }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.cardGap) {
+            BingoGrid(mini: item.card, result: item.result)
+            HStack(alignment: .top, spacing: AppSpacing.formInner) {
+                UnevenRoundedRectangle(
+                    topLeadingRadius: 2, bottomLeadingRadius: 2, bottomTrailingRadius: 4, topTrailingRadius: 4
+                )
+                .fill(item.book.themeColor.cover)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(item.book.themeColor.spine).frame(width: 4)
+                }
+                .clipShape(.rect(cornerRadius: 2))
+                .frame(width: AppSize.bookMark.width, height: AppSize.bookMark.height)
+                .padding(.top, 2)
+                Text(title)
+                    .font(AppFont.bingoCardTitle.font)
+                    .foregroundStyle(AppColor.textStrong)
+                    // 名前の長さが違っても、隣のカードと高さをそろえる。
+                    .lineLimit(2, reservesSpace: true)
+                    .multilineTextAlignment(.leading)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    lineLabel
+                    Spacer(minLength: 0)
+                    progressLabel
+                }
+                VStack(alignment: .leading) {
+                    lineLabel
+                    progressLabel
+                }
+            }
+        }
+        .padding(AppSpacing.cardGap)
+        .background(AppColor.surface, in: .rect(cornerRadius: AppRadius.card))
+        .overlay { RoundedRectangle(cornerRadius: AppRadius.card).strokeBorder(AppColor.line) }
+        // 1枚のカードとして影を付ける。まとめないと、表のマスにも影が付く。
+        .compositingGroup()
+        .appShadow(.navigationButton)
+        .overlay(alignment: .top) {
+            if item.number > 1 { tape }
+        }
+        .overlay(alignment: .topTrailing) {
+            if item.isComplete {
+                FlowerIllustration(
+                    petal: Color(.Palette.Illustration.stampPink),
+                    center: Color(.Palette.Illustration.flowerGold),
+                    size: AppSize.bingoCompleteFlower
+                )
+                .offset(x: 4, y: -8)
+            }
+        }
+        .contentShape(.rect(cornerRadius: AppRadius.card))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenLabel)
+    }
+
+    private var lineLabel: some View {
+        Text(lineCount == 0 ? "まだ0ライン" : "\(lineCount)ライン達成")
+            .font(AppFont.chip.font)
+            .foregroundStyle(lineCount == 0 ? AppColor.textSub : AppColor.accentText)
+            .lineLimit(1)
+    }
+
+    private var progressLabel: some View {
+        Text("\(progress.completedCount) / \(progress.totalCount)")
+            .font(AppFont.caption.font)
+            .foregroundStyle(AppColor.text)
+            .lineLimit(1)
+    }
+
+    private var tape: some View {
+        Text("\(item.number)枚目")
+            .font(AppFont.tag.font)
+            .foregroundStyle(AppColor.textStrong)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 2)
+            .background(AppColor.bingoTape)
+            .rotationEffect(.degrees(-2))
+            .offset(y: -9)
+            // カードの上の端に貼るため、大きくしすぎない。
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private var spokenLabel: String {
+        var parts = [title.replacing("\n", with: "")]
+        if item.number > 1 { parts.append("\(item.number)枚目") }
+        parts.append(lineCount == 0 ? "まだ0ライン" : "\(lineCount)ライン達成")
+        parts.append("\(progress.totalCount)マス中\(progress.completedCount)マス達成")
+        return parts.joined(separator: "、")
+    }
+}
+
+#if DEBUG
+private struct BingoListPreview: View {
+    var body: some View {
+        let books = Array(WishBook.samples.prefix(2))
+        let samples = books.enumerated().flatMap { index, book in
+            (index == 0 ? [BingoSize.three, .five] : [.four]).map { BingoCard.sample(size: $0, bookID: book.id) }
+        }
+        BingoListView(dependencies: .preview(
+            books: books, wishes: samples.flatMap(\.wishes), bingoCards: samples.map(\.card)
+        ))
+    }
+}
+
+#Preview("一覧") { BingoListPreview() }
+
+#Preview("ないとき") { BingoListView(dependencies: .preview(books: WishBook.samples)) }
+
+#Preview("文字サイズ最大") { BingoListPreview().dynamicTypeSize(.accessibility5) }
+#endif
