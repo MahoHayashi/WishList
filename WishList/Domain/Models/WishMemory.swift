@@ -57,8 +57,8 @@ nonisolated struct WishMemory: Equatable, Sendable {
     }
 }
 
-/// 思い出の写真1枚。画像はファイルにあり、ここでは場所だけを持つ。
-nonisolated struct WishPhoto: Identifiable, Hashable, Sendable {
+/// 思い出やプロフィールの写真1枚。画像はファイルにあり、ここでは場所だけを持つ。
+nonisolated struct WishPhoto: Identifiable, Hashable, Codable, Sendable {
     let id: UUID
     /// 写真のフォルダからの相対パス。
     let path: String
