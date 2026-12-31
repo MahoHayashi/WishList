@@ -6,12 +6,23 @@ struct BookDetailView: View {
     let dependencies: AppDependencies
     let moveToTrash: () -> Void
 
-    @State private var chapter = BookChapter.wishList
+    /// Bingoの一覧から開いたBingo。
+    private let bingoCardID: UUID?
+
+    @State private var chapter: BookChapter
     @State private var wishListViewModel: WishListViewModel
     @State private var isEditing = false
     @State private var isConfirmingTrash = false
 
-    init(book: WishBook, dependencies: AppDependencies, moveToTrash: @escaping () -> Void) {
+    /// `bingoCardID`を渡すと、Bingoの章の、そのBingoのページから始める。
+    init(
+        book: WishBook,
+        bingoCardID: UUID? = nil,
+        dependencies: AppDependencies,
+        moveToTrash: @escaping () -> Void
+    ) {
+        self.bingoCardID = bingoCardID
+        _chapter = State(initialValue: bingoCardID == nil ? .wishList : .bingo)
         self.book = book
         self.dependencies = dependencies
         self.moveToTrash = moveToTrash
@@ -36,7 +47,7 @@ struct BookDetailView: View {
                         editBook: { isEditing = true },
                         trashBook: { isConfirmingTrash = true }
                     )
-                case .bingo: BingoView(book: book, dependencies: dependencies)
+                case .bingo: BingoView(book: book, cardID: bingoCardID, dependencies: dependencies)
                 }
             }
             // 付箋は本の下から出ているように見せる。

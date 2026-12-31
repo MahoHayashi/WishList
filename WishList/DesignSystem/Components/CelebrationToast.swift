@@ -4,6 +4,8 @@ import SwiftUI
 ///
 /// 「視差効果を減らす」がオンのときは、花と星を舞わせない。
 struct CelebrationToast: View {
+    static let allWishesMessage = "すべてのWishを叶えました！"
+
     let message: String
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -13,3 +13,13 @@ nonisolated struct BookClient: Sendable {
     /// ゴミ箱に入れてから30日たった本を、すべて完全に削除する。
     var deleteExpired: @Sendable (_ now: Date) async throws -> Void
 }
+
+nonisolated extension BookClient {
+    /// 本をゴミ箱に入れる。
+    func moveToTrash(_ book: WishBook, at date: Date) async throws {
+        var book = book
+        book.deletedAt = date
+        book.updatedAt = date
+        try await save(book)
+    }
+}

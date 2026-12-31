@@ -114,12 +114,12 @@ struct BingoViewModelTests {
     }
 
     @Test(.timeLimit(.minutes(5))) func Bingoから達成にして取り消せる() async throws {
-        let (viewModel, dependencies, wishes, _) = try await makeSavedViewModel(cardCount: 1)
+        let (viewModel, dependencies, wishes, cards) = try await makeSavedViewModel(cardCount: 1)
         let observation = Task { await viewModel.observe() }
         defer { observation.cancel() }
         try await wait { viewModel.phase == .loaded }
 
-        await viewModel.toggleCompletion(wishID: wishes[0].id)
+        await viewModel.toggleCompletion(wishID: wishes[0].id, cardID: cards[0].id)
         try await wait { viewModel.wish(id: wishes[0].id)?.isCompleted == true }
         #expect(viewModel.completionCount == 1)
         #expect(viewModel.result(of: try #require(viewModel.currentCard)).progress.completedCount == 1)
@@ -127,7 +127,7 @@ struct BingoViewModelTests {
         var saved = dependencies.wishClient.observeAll().makeAsyncIterator()
         #expect(try await saved.next()?.first?.completedDate == LocalDate(year: 1970, month: 1, day: 1))
 
-        await viewModel.toggleCompletion(wishID: wishes[0].id)
+        await viewModel.toggleCompletion(wishID: wishes[0].id, cardID: cards[0].id)
         try await wait { viewModel.wish(id: wishes[0].id)?.isCompleted == false }
         #expect(viewModel.completionCount == 1)
     }
@@ -157,5 +157,75 @@ struct BingoViewModelTests {
         #expect(viewModel.currentPage == 0)
         #expect(viewModel.currentCard == nil)
         #expect(viewModel.wishes.map(\.id) == wishes.map(\.id))
+    }
+
+    // MARK: - お祝い
+
+    /// 中央がFREEの3×3。2行目の左にWish0(未達成)、右にWish1(達成済み)があり、Wish0を達成するとそろう。
+    ///
+    /// 保存した内容は流さない。届く前でも、正しく数えられることを確かめる。
+    private func makeCelebrationViewModel(
+        wishCount: Int = 3, completed: Set<Int> = [1], leavesLeftEmpty: Bool = false
+    ) async throws -> (viewModel: BingoViewModel, card: BingoCard, wishes: [Wish]) {
+        let bookID = UUID()
+        let date = LocalDate(year: 2026, month: 12, day: 6)
+        let wishes = try (0..<wishCount).map {
+            try Wish(
+                id: UUID(), bookID: bookID, title: "Wish\($0)", completedDate: completed.contains($0) ? date : nil,
+                sortIndex: $0, createdAt: .now, updatedAt: .now
+            )
+        }
+        var card = BingoCard(id: UUID(), bookID: bookID, size: .three, prefersFreeCenter: true, createdAt: .now)
+        if !leavesLeftEmpty { try card.place(wishes[0].id, at: 3) }
+        try card.place(wishes[1].id, at: 5)
+        let saved = card
+        let viewModel = BingoViewModel(
+            bookID: bookID,
+            bingoClient: BingoClient(
+                observeAll: { stream([]) }, observe: { _ in stream([saved]) }, save: { _ in }, delete: { _ in }
+            ),
+            wishClient: WishClient(
+                observeAll: { stream([]) }, observe: { _ in stream(wishes) }, save: { _ in }, delete: { _ in }
+            ),
+            categoryClient: CategoryClient(observe: { _ in stream([]) }, save: { _ in }, delete: { _ in })
+        )
+        await viewModel.observe()
+        return (viewModel, card, wishes)
+    }
+
+    @Test func 新しいラインがそろうとお祝いしそろわなければしない() async throws {
+        let (viewModel, card, wishes) = try await makeCelebrationViewModel()
+        await viewModel.toggleCompletion(wishID: wishes[0].id, cardID: card.id)
+        let celebration = try #require(viewModel.celebration)
+        #expect(celebration.kind == .bingo(cardID: card.id, lineCount: 1))
+
+        viewModel.finishCelebration(id: celebration.id + 1)
+        #expect(viewModel.celebration == celebration)
+        viewModel.finishCelebration(id: celebration.id)
+        #expect(viewModel.celebration == nil)
+
+        // もう一度そろったときも出す。
+        await viewModel.toggleCompletion(wishID: wishes[0].id, cardID: card.id)
+        #expect(viewModel.celebration?.id == celebration.id + 1)
+        // 達成を取り消したときは出さず、出ているものは片付ける。
+        await viewModel.toggleCompletion(wishID: wishes[1].id, cardID: card.id)
+        #expect(viewModel.celebration == nil)
+        // このBingoに置いていないWishではそろわない。
+        await viewModel.toggleCompletion(wishID: wishes[2].id, cardID: card.id)
+        #expect(viewModel.celebration == nil)
+    }
+
+    @Test func 本のWishを全部達成したらBINGOは出さない() async throws {
+        let (viewModel, card, wishes) = try await makeCelebrationViewModel(wishCount: 2)
+        await viewModel.toggleCompletion(wishID: wishes[0].id, cardID: card.id)
+        #expect(viewModel.celebration?.kind == .allWishes)
+    }
+
+    @Test func 達成済みのWishを置いてそろったときもお祝いする() async throws {
+        let (viewModel, card, wishes) = try await makeCelebrationViewModel(completed: [0, 1], leavesLeftEmpty: true)
+        await viewModel.place(wishes[0].id, at: 0, cardID: card.id)
+        #expect(viewModel.celebration == nil)
+        await viewModel.place(wishes[0].id, at: 3, cardID: card.id)
+        #expect(viewModel.celebration?.kind == .bingo(cardID: card.id, lineCount: 1))
     }
 }
