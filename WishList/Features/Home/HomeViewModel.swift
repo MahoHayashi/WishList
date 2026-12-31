@@ -45,12 +45,8 @@ final class HomeViewModel {
     }
 
     func moveToTrash(_ book: WishBook) async {
-        var book = book
-        let date = now()
-        book.deletedAt = date
-        book.updatedAt = date
         do {
-            try await bookClient.save(book)
+            try await bookClient.moveToTrash(book, at: now())
         } catch {
             trashErrorMessage = error.localizedDescription
         }
