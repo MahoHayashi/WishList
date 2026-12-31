@@ -21,6 +21,8 @@ enum AppSpacing {
     /// 本のページの内側。左は綴じ目があるので広い
     static let pageLeading: CGFloat = 24
     static let pageTrailing: CGFloat = 12
+    /// カレンダーのマスの間隔
+    static let calendarCell: CGFloat = 4
     /// 入力項目どうしの間隔
     static let formItem: CGFloat = 22
     /// 入力項目の中の部品どうしの間隔
@@ -38,6 +40,8 @@ enum AppSize {
     static let wishRowHeight: CGFloat = 70
     /// Wishの行に出す代表の写真
     static let wishRowPhoto: CGFloat = 44
+    /// カレンダーの1日のマス
+    static let calendarCellHeight: CGFloat = 46
     /// 編集のシートに並べる写真
     static let photoThumbnail: CGFloat = 84
     /// 複数行の入力欄

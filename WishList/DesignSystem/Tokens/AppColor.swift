@@ -34,6 +34,9 @@ enum AppColor {
     static let checkRing = Color(.Palette.checkRing)
     /// 本のページの方眼
     static let pageGrid = Color(.Palette.pageGrid).opacity(0.09)
+    /// カレンダーの、Wishのない日とある日
+    static let calendarDay = Color(.Palette.calendarDay)
+    static let calendarEventDay = Color(.Palette.calendarEventDay)
     /// 影。濃さは`AppShadow`で決める
     static let shadow = Color(.Palette.shadow)
 }
