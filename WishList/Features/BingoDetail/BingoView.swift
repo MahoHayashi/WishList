@@ -7,7 +7,6 @@ struct BingoView: View {
     @State private var viewModel: BingoViewModel
     @State private var isCreating = false
     @State private var openedCell: OpenedCell?
-    @State private var openedWish: OpenedWish?
     @State private var deletingCard: BingoCard?
 
     /// Wishを選んでいるマス。
@@ -24,8 +23,7 @@ struct BingoView: View {
             bookID: book.id,
             bingoClient: dependencies.bingoClient,
             wishClient: dependencies.wishClient,
-            categoryClient: dependencies.categoryClient,
-            memoryClient: dependencies.memoryClient
+            categoryClient: dependencies.categoryClient
         ))
     }
 
@@ -92,20 +90,6 @@ struct BingoView: View {
                     theme: book.themeColor
                 ) { wishID in
                     Task { await viewModel.place(wishID, at: cell.position, cardID: cell.cardID) }
-                }
-            }
-        }
-        .sheet(item: $openedWish) { opened in
-            // idから引くことで、編集した内容がすぐに反映される。
-            if let wish = viewModel.wish(id: opened.id) {
-                WishDetailView(
-                    wish: wish,
-                    memory: viewModel.memory(of: wish),
-                    categories: viewModel.categories,
-                    theme: book.themeColor,
-                    dependencies: dependencies
-                ) {
-                    openedWish = nil
                 }
             }
         }
@@ -189,7 +173,6 @@ struct BingoView: View {
         if let wish = viewModel.wish(id: wishID) {
             Section(wish.title) {
                 if wish.isCompleted {
-                    Button("思い出を見る", systemImage: "book") { openedWish = OpenedWish(id: wishID) }
                     Button("達成を取り消す", systemImage: "arrow.uturn.backward") { toggle(wishID) }
                 } else {
                     Button("達成にする", systemImage: "checkmark") { toggle(wishID) }

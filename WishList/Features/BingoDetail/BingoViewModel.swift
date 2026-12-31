@@ -11,7 +11,7 @@ final class BingoViewModel {
         case failed(message: String)
     }
 
-    /// Bingo、Wish、カテゴリ、思い出がすべてそろうまでは`loading`。
+    /// Bingo、Wish、カテゴリがすべてそろうまでは`loading`。
     private(set) var phase = Phase.loading
     private(set) var categories: [Category] = []
     /// 値を変えると、画面が購読をやり直す。
@@ -24,7 +24,6 @@ final class BingoViewModel {
     private var storedCards: [BingoCard]?
     private var storedWishes: [Wish]?
     private var hasCategories = false
-    private var memories: [UUID: WishMemory]?
     private var requestedPage = 0
     /// 作ったばかりのBingo。一覧に届いたら、そのページを開く。
     private var cardToReveal: UUID?
@@ -35,7 +34,6 @@ final class BingoViewModel {
     private let bingoClient: BingoClient
     private let wishClient: WishClient
     private let categoryClient: CategoryClient
-    private let memoryClient: MemoryClient
     private let timeZone: TimeZone
     private let now: () -> Date
 
@@ -44,7 +42,6 @@ final class BingoViewModel {
         bingoClient: BingoClient,
         wishClient: WishClient,
         categoryClient: CategoryClient,
-        memoryClient: MemoryClient,
         timeZone: TimeZone = .current,
         now: @escaping () -> Date = { .now }
     ) {
@@ -52,7 +49,6 @@ final class BingoViewModel {
         self.bingoClient = bingoClient
         self.wishClient = wishClient
         self.categoryClient = categoryClient
-        self.memoryClient = memoryClient
         self.timeZone = timeZone
         self.now = now
     }
@@ -80,11 +76,6 @@ final class BingoViewModel {
 
     func wish(id: UUID) -> Wish? {
         wishes.first { $0.id == id }
-    }
-
-    /// まだ何も残していないWishには、空の思い出を返す。
-    func memory(of wish: Wish) -> WishMemory {
-        memories?[wish.id] ?? WishMemory(for: wish)
     }
 
     // MARK: - ページ
@@ -158,7 +149,6 @@ final class BingoViewModel {
                 group.addTask { try await self.observeCards() }
                 group.addTask { try await self.observeWishes() }
                 group.addTask { try await self.observeCategories() }
-                group.addTask { try await self.observeMemories() }
                 // waitForAllは、失敗しても残りが終わるまで待ち続けるので使わない。
                 for try await _ in group {}
             }
@@ -174,7 +164,6 @@ final class BingoViewModel {
         storedCards = nil
         storedWishes = nil
         hasCategories = false
-        memories = nil
         attempt += 1
     }
 
@@ -201,14 +190,7 @@ final class BingoViewModel {
         }
     }
 
-    private func observeMemories() async throws {
-        for try await memories in memoryClient.observe(bookID) {
-            self.memories = Dictionary(uniqueKeysWithValues: memories.map { ($0.wishID, $0) })
-            showIfReady()
-        }
-    }
-
     private func showIfReady() {
-        if storedCards != nil, storedWishes != nil, hasCategories, memories != nil { phase = .loaded }
+        if storedCards != nil, storedWishes != nil, hasCategories { phase = .loaded }
     }
 }

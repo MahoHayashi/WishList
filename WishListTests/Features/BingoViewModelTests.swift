@@ -19,8 +19,7 @@ struct BingoViewModelTests {
             wishClient: WishClient(
                 observeAll: { stream([]) }, observe: { _ in stream(sample.wishes) }, save: { _ in }, delete: { _ in }
             ),
-            categoryClient: CategoryClient(observe: { _ in stream([]) }, save: { _ in }, delete: { _ in }),
-            memoryClient: MemoryClient(observeAll: { stream([]) }, observe: { _ in stream([]) }, save: { _ in })
+            categoryClient: CategoryClient(observe: { _ in stream([]) }, save: { _ in }, delete: { _ in })
         )
         #expect(viewModel.phase == .loading)
         await viewModel.observe()
@@ -41,8 +40,7 @@ struct BingoViewModelTests {
                 save: { _ in }, delete: { _ in }
             ),
             wishClient: preview.wishClient,
-            categoryClient: preview.categoryClient,
-            memoryClient: preview.memoryClient
+            categoryClient: preview.categoryClient
         )
         await viewModel.observe()
         #expect(viewModel.phase == .failed(message: DomainError.storage.localizedDescription))
@@ -86,7 +84,6 @@ struct BingoViewModelTests {
             bingoClient: dependencies.bingoClient,
             wishClient: dependencies.wishClient,
             categoryClient: dependencies.categoryClient,
-            memoryClient: dependencies.memoryClient,
             timeZone: .gmt,
             now: { Date(timeIntervalSince1970: 0) }
         )

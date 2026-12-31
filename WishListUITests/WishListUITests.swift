@@ -265,6 +265,8 @@ final class WishListUITests: XCTestCase {
 
         // マスのメニューから取り消し、外せること。
         app.buttons["1行1列、Sea、達成済み"].tap()
+        XCTAssertTrue(app.buttons["達成を取り消す"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["思い出を見る"].exists)
         app.buttons["達成を取り消す"].tap()
         XCTAssertTrue(app.buttons["1行1列、Sea"].waitForExistence(timeout: 5))
         app.buttons["1行1列、Sea"].tap()
