@@ -92,9 +92,9 @@ struct LocalRepositoryWishTests {
             let book = try makeBook()
             do {
                 let schema = Schema(versionedSchema: WishListSchemaV1.self)
-                let container = try ModelContainer(
-                    for: schema,
-                    configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+                let container = try LocalStore.open(
+                    schema,
+                    configuration: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
                 )
                 let context = ModelContext(container)
                 context.insert(WishBookRecord(book))
