@@ -36,8 +36,14 @@ actor LocalRepository {
 
     nonisolated func observeBooks() -> AsyncThrowingStream<[WishBook], any Error> {
         observe(.books) { repository in
-            try repository.fetch(FetchDescriptor<WishBookRecord>(sortBy: [SortDescriptor(\.createdAt)]))
-                .map { try $0.makeBook() }
+            let preferences = Dictionary(
+                uniqueKeysWithValues: try repository.fetch(FetchDescriptor<BookPreferenceRecord>()).map { ($0.bookID, $0) }
+            )
+            return try repository.fetch(FetchDescriptor<WishBookRecord>(sortBy: [SortDescriptor(\.createdAt)])).map {
+                var book = try $0.makeBook()
+                book.archivedAt = preferences[book.id]?.archivedAt
+                return book
+            }
         }
     }
 
@@ -52,6 +58,11 @@ actor LocalRepository {
                 for category in try Category.presets(for: id) {
                     modelContext.insert(CategoryRecord(category))
                 }
+            }
+            if let preference = try first(#Predicate<BookPreferenceRecord> { $0.bookID == id }) {
+                preference.archivedAt = book.archivedAt
+            } else if let archivedAt = book.archivedAt {
+                modelContext.insert(BookPreferenceRecord(bookID: id, archivedAt: archivedAt))
             }
         }
         notify(.books)
@@ -93,6 +104,7 @@ actor LocalRepository {
         try fetch(FetchDescriptor<WishRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
         try fetch(FetchDescriptor<CategoryRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
         try fetch(FetchDescriptor<BingoCardRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
+        try fetch(FetchDescriptor<BookPreferenceRecord>(predicate: #Predicate { $0.bookID == id })).forEach(modelContext.delete)
         modelContext.delete(book)
         return removed
     }

@@ -7,15 +7,19 @@ typealias CategoryRecord = WishListSchemaV2.CategoryRecord
 typealias WishMemoryRecord = WishListSchemaV3.WishMemoryRecord
 typealias WishPhotoRecord = WishListSchemaV3.WishPhotoRecord
 typealias BingoCardRecord = WishListSchemaV4.BingoCardRecord
+typealias BookPreferenceRecord = WishListSchemaV5.BookPreferenceRecord
 
 /// 古い版で保存されたデータを、最新の版に移す手順。
 nonisolated enum WishListMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [WishListSchemaV1.self, WishListSchemaV2.self, WishListSchemaV3.self, WishListSchemaV4.self]
+        [
+            WishListSchemaV1.self, WishListSchemaV2.self, WishListSchemaV3.self, WishListSchemaV4.self,
+            WishListSchemaV5.self,
+        ]
     }
 
     static var stages: [MigrationStage] {
-        [addWishesAndCategories, addMemories, addBingoCards]
+        [addWishesAndCategories, addMemories, addBingoCards, addBookPreferences]
     }
 
     /// 種類が増えるだけなので、今のデータは書き換えない。
@@ -28,6 +32,12 @@ nonisolated enum WishListMigrationPlan: SchemaMigrationPlan {
     private static let addBingoCards = MigrationStage.lightweight(
         fromVersion: WishListSchemaV3.self,
         toVersion: WishListSchemaV4.self
+    )
+
+    /// 種類が増えるだけなので、今のデータは書き換えない。
+    private static let addBookPreferences = MigrationStage.lightweight(
+        fromVersion: WishListSchemaV4.self,
+        toVersion: WishListSchemaV5.self
     )
 
     /// 第1版で作った本にも、最初から用意するカテゴリを入れる。

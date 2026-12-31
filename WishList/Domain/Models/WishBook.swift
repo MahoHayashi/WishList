@@ -13,6 +13,8 @@ nonisolated struct WishBook: Identifiable, Equatable, Sendable {
     var updatedAt: Date
     /// ゴミ箱に入れた時刻。`nil`は削除されていない。
     var deletedAt: Date?
+    /// アーカイブした時刻。`nil`はしていない。共有の本でも、ほかのメンバーには影響しない。
+    var archivedAt: Date?
 
     init(
         id: UUID,
@@ -23,7 +25,8 @@ nonisolated struct WishBook: Identifiable, Equatable, Sendable {
         period: BookPeriod?,
         createdAt: Date,
         updatedAt: Date,
-        deletedAt: Date? = nil
+        deletedAt: Date? = nil,
+        archivedAt: Date? = nil
     ) throws(DomainError) {
         self.id = id
         self.title = try title.trimmedOrThrow(.emptyBookTitle)
@@ -34,7 +37,11 @@ nonisolated struct WishBook: Identifiable, Equatable, Sendable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
+        self.archivedAt = archivedAt
     }
+
+    /// 本棚に並べるか。ゴミ箱の本と、アーカイブした本は並べない。
+    var isOnShelf: Bool { deletedAt == nil && archivedAt == nil }
 
     // MARK: - ゴミ箱
 
