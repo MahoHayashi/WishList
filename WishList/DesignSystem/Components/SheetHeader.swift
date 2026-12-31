@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// 作成画面とシートの上部。左に閉じる、中央に画面名、右に「完了」「保存」を置く。
+///
+/// 選ぶとすぐに閉じるシートでは、`submitTitle`を省いて右のボタンを出さない。
 struct SheetHeader: View {
     let title: String
     var titleFont = AppFont.sheetTitle
-    let submitTitle: String
-    let canSubmit: Bool
+    var submitTitle: String?
+    var canSubmit = true
     let close: () -> Void
-    let submit: () -> Void
+    var submit: () -> Void = {}
 
     var body: some View {
         HStack {
@@ -19,9 +21,14 @@ struct SheetHeader: View {
                 .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
-            Button(submitTitle, action: submit)
-                .buttonStyle(.primaryNavigation)
-                .disabled(!canSubmit)
+            if let submitTitle {
+                Button(submitTitle, action: submit)
+                    .buttonStyle(.primaryNavigation)
+                    .disabled(!canSubmit)
+            } else {
+                // 画面名を中央に置くため、閉じるボタンと同じ幅を空ける。
+                Color.clear.frame(width: AppSize.minimumTapTarget, height: AppSize.minimumTapTarget)
+            }
         }
         .padding(.horizontal, AppSpacing.screenHorizontal)
     }

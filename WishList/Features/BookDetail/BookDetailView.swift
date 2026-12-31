@@ -6,14 +6,37 @@ struct BookDetailView: View {
     let dependencies: AppDependencies
     let moveToTrash: () -> Void
 
+    @State private var chapter = BookChapter.wishList
+    @State private var wishListViewModel: WishListViewModel
     @State private var isEditing = false
     @State private var isConfirmingTrash = false
 
+    init(book: WishBook, dependencies: AppDependencies, moveToTrash: @escaping () -> Void) {
+        self.book = book
+        self.dependencies = dependencies
+        self.moveToTrash = moveToTrash
+        _wishListViewModel = State(initialValue: WishListViewModel(
+            bookID: book.id,
+            wishClient: dependencies.wishClient,
+            categoryClient: dependencies.categoryClient,
+            memoryClient: dependencies.memoryClient,
+            photoClient: dependencies.photoClient
+        ))
+    }
+
     var body: some View {
-        BookPageView(theme: book.themeColor) {
-            WishListView(book: book, dependencies: dependencies)
+        HStack(alignment: .top, spacing: 0) {
+            BookPageView(theme: book.themeColor) {
+                switch chapter {
+                case .wishList: WishListView(book: book, viewModel: wishListViewModel, dependencies: dependencies)
+                case .bingo: BingoView(book: book, dependencies: dependencies)
+                }
+            }
+            // 付箋は本の下から出ているように見せる。
+            .zIndex(1)
+            ChapterTabs(selection: $chapter, selectedColor: book.themeColor.cover)
         }
-        .padding(.horizontal, 10)
+        .padding(.leading, 10)
         .padding(.vertical, AppSpacing.cardGap)
         .background(AppColor.background)
         .navigationTitle(book.title)

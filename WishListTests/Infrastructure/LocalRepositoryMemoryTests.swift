@@ -69,7 +69,7 @@ struct LocalRepositoryMemoryTests {
         let wish = try makeWish(in: book)
         do {
             let schema = Schema(versionedSchema: WishListSchemaV2.self)
-            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(
+            let container = try LocalStore.open(schema, configuration: ModelConfiguration(
                 schema: schema, url: folder.appending(path: "test.store"), cloudKitDatabase: .none
             ))
             let context = ModelContext(container)

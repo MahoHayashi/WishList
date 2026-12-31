@@ -56,7 +56,7 @@ struct LocalRepositoryBingoTests {
         memory.comment = "きれいだった"
         do {
             let schema = Schema(versionedSchema: WishListSchemaV3.self)
-            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(
+            let container = try LocalStore.open(schema, configuration: ModelConfiguration(
                 schema: schema, url: url, cloudKitDatabase: .none
             ))
             let context = ModelContext(container)

@@ -22,6 +22,10 @@ enum AppFont: CaseIterable {
     case coverPreviewTitle
     /// 本のページ番号
     case pageNumber
+    /// 本の右側の付箋
+    case chapterTab
+    /// Bingoのマス。3×3、4×4、5×5の順に小さくする
+    case bingoCellLarge, bingoCellMedium, bingoCellSmall
     /// 入力した文字
     case input
     /// 選んだ値（開始・終了の年月）
@@ -48,9 +52,9 @@ enum AppFont: CaseIterable {
 
     var face: Face {
         switch self {
-        case .screenTitle, .chapterTitle, .sheetTitle, .sectionTitle, .bookNavigationTitle, .coverTitle, .coverPreviewTitle, .pageNumber: .klee
+        case .screenTitle, .chapterTitle, .sheetTitle, .sectionTitle, .bookNavigationTitle, .coverTitle, .coverPreviewTitle, .pageNumber, .chapterTab: .klee
         case .input, .caption, .coverPeriod: .zenMaru
-        case .formSheetTitle, .fieldValue, .button, .itemTitle, .chip, .tag: .zenMaruBold
+        case .formSheetTitle, .fieldValue, .button, .itemTitle, .chip, .tag, .bingoCellLarge, .bingoCellMedium, .bingoCellSmall: .zenMaruBold
         }
     }
 
@@ -62,12 +66,12 @@ enum AppFont: CaseIterable {
         case .sectionTitle: 18
         case .bookNavigationTitle: 17
         case .input, .fieldValue: 16
-        case .button: 15
+        case .button, .chapterTab: 15
         case .itemTitle, .pageNumber: 14
-        case .coverTitle, .chip: 13
+        case .coverTitle, .chip, .bingoCellLarge: 13
         case .caption: 12
-        case .tag, .coverPreviewTitle: 11
-        case .coverPeriod: 10
+        case .tag, .coverPreviewTitle, .bingoCellMedium: 11
+        case .coverPeriod, .bingoCellSmall: 10
         }
     }
 
@@ -79,10 +83,10 @@ enum AppFont: CaseIterable {
         case .sheetTitle, .formSheetTitle, .sectionTitle: .title3
         case .bookNavigationTitle: .headline
         case .input, .fieldValue: .body
-        case .button, .itemTitle, .pageNumber: .subheadline
-        case .coverTitle, .chip: .footnote
+        case .button, .itemTitle, .pageNumber, .chapterTab: .subheadline
+        case .coverTitle, .chip, .bingoCellLarge: .footnote
         case .caption: .caption
-        case .tag, .coverPeriod, .coverPreviewTitle: .caption2
+        case .tag, .coverPeriod, .coverPreviewTitle, .bingoCellMedium, .bingoCellSmall: .caption2
         }
     }
 

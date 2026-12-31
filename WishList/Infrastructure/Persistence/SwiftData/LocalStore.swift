@@ -23,10 +23,21 @@ nonisolated enum LocalStore {
         case .inMemory:
             ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         }
-        return try ModelContainer(
-            for: schema,
-            migrationPlan: WishListMigrationPlan.self,
-            configurations: configuration
-        )
+        return try open(schema, migrationPlan: WishListMigrationPlan.self, configuration: configuration)
+    }
+
+    private static let openingLock = NSLock()
+
+    /// 1つずつ順番に開く。
+    ///
+    /// アプリで開くのは1つだけだが、並行して動くテストが同時に開くと、iOS 18のCoreDataの中で落ちることがある。
+    static func open(
+        _ schema: Schema,
+        migrationPlan: (any SchemaMigrationPlan.Type)? = nil,
+        configuration: ModelConfiguration
+    ) throws -> ModelContainer {
+        try openingLock.withLock {
+            try ModelContainer(for: schema, migrationPlan: migrationPlan, configurations: configuration)
+        }
     }
 }

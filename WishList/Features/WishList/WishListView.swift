@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 本の「WishList」の章。`BookPageView`の中に置く。
 struct WishListView: View {
-    @State private var viewModel: WishListViewModel
+    private let viewModel: WishListViewModel
     private let bookID: UUID
     private let theme: BookThemeColor
     private let dependencies: AppDependencies
@@ -28,17 +28,12 @@ struct WishListView: View {
         dynamicTypeSize.isAccessibilitySize ? scaledRowHeight * 1.3 : scaledRowHeight
     }
 
-    init(book: WishBook, dependencies: AppDependencies) {
+    /// 付箋で章を切り替えても絞り込みとページが残るよう、`viewModel`は本の画面が持つ。
+    init(book: WishBook, viewModel: WishListViewModel, dependencies: AppDependencies) {
         bookID = book.id
         theme = book.themeColor
+        self.viewModel = viewModel
         self.dependencies = dependencies
-        _viewModel = State(initialValue: WishListViewModel(
-            bookID: book.id,
-            wishClient: dependencies.wishClient,
-            categoryClient: dependencies.categoryClient,
-            memoryClient: dependencies.memoryClient,
-            photoClient: dependencies.photoClient
-        ))
     }
 
     var body: some View {
@@ -69,6 +64,10 @@ struct WishListView: View {
             // 途中で次のお祝いに変わったら、片付けは新しいほうに任せる。
             guard (try? await Task.sleep(for: .seconds(2.2))) != nil else { return }
             viewModel.finishCelebration(celebration)
+        }
+        .onDisappear {
+            // ほかの章から戻ったときに、もう一度お祝いしない。
+            if let celebration = viewModel.celebration { viewModel.finishCelebration(celebration) }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { addMenu }
@@ -154,7 +153,13 @@ struct WishListView: View {
     /// 紙1枚。見出しからページ番号まで、まとめてめくれる。
     private func sheet(_ context: PageTurnContext) -> some View {
         VStack(spacing: 0) {
-            header
+            ChapterHeader(
+                title: "WishList",
+                progress: viewModel.progress,
+                unit: " Wishes",
+                spokenProgress: "\(viewModel.progress.totalCount)個中\(viewModel.progress.completedCount)個達成",
+                color: theme.cover
+            )
                 .padding(.leading, AppSpacing.pageLeading)
                 .padding(.trailing, AppSpacing.pageTrailing)
             if context.isImage { chipsImage } else { chips }
@@ -179,43 +184,7 @@ struct WishListView: View {
         .disabled(viewModel.phase != .loaded)
     }
 
-    // MARK: - 見出しと進捗
-
-    private var header: some View {
-        // 文字が大きくて横に入らないときは、縦に並べる。
-        ViewThatFits(in: .horizontal) {
-            HStack {
-                chapterTitle
-                Spacer()
-                progress.frame(width: 116)
-            }
-            VStack(alignment: .leading) {
-                chapterTitle
-                progress
-            }
-            .padding(.bottom, AppSpacing.formInner)
-        }
-    }
-
-    private var chapterTitle: some View {
-        Text("WishList")
-            .font(AppFont.chapterTitle.font)
-            .foregroundStyle(AppColor.textStrong)
-            .fixedSize()
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private var progress: some View {
-        VStack(alignment: .trailing, spacing: 4) {
-            Text("\(viewModel.progress.completedCount) / \(viewModel.progress.totalCount) Wishes")
-                .font(AppFont.tag.font)
-                .foregroundStyle(AppColor.text)
-                .lineLimit(1)
-            ProgressBar(fraction: viewModel.progress.fraction, color: theme.cover, height: 6)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(viewModel.progress.totalCount)個中\(viewModel.progress.completedCount)個達成")
-    }
+    // MARK: - カテゴリのチップ
 
     private var chips: some View {
         ScrollViewReader { proxy in
