@@ -30,8 +30,7 @@ struct BingoListView: View {
                     // idから引くことで、本を編集したときに開いている画面にも反映される。
                     if let book = viewModel.book(id: opened.bookID) {
                         BookDetailView(book: book, bingoCardID: opened.cardID, dependencies: dependencies) {
-                            self.opened = nil
-                            Task { await viewModel.moveToTrash(book) }
+                            Task { await viewModel.delete(book) }
                         }
                     }
                 }
@@ -40,15 +39,15 @@ struct BingoListView: View {
         // 本を開いている間も変更を受け取れるよう、NavigationStackの外側に付ける。
         .task(id: viewModel.attempt) { await viewModel.observe() }
         .alert(
-            "ゴミ箱に入れられませんでした",
+            "削除できませんでした",
             isPresented: Binding(
-                get: { viewModel.trashErrorMessage != nil },
-                set: { if !$0 { viewModel.trashErrorMessage = nil } }
+                get: { viewModel.deleteErrorMessage != nil },
+                set: { if !$0 { viewModel.deleteErrorMessage = nil } }
             )
         ) {
             Button("OK") {}
         } message: {
-            Text(viewModel.trashErrorMessage ?? "")
+            Text(viewModel.deleteErrorMessage ?? "")
         }
     }
 

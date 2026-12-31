@@ -118,16 +118,14 @@ struct LocalRepositoryBingoTests {
         #expect(try await current(dependencies.wishClient.observeAll()) == wishes)
     }
 
-    @Test func 本を完全に削除するとその本のBingoだけが消える() async throws {
+    @Test func 本を削除するとその本のBingoだけが消える() async throws {
         let dependencies = try await makeDependencies()
-        var book = try makeBook()
+        let book = try makeBook()
         let other = try makeBook()
         for book in [book, other] { try await dependencies.bookClient.save(book) }
         let otherCard = try makeCard(wishes: [], in: other)
         for card in [try makeCard(wishes: [], in: book), otherCard] { try await dependencies.bingoClient.save(card) }
 
-        book.deletedAt = Date(timeIntervalSince1970: 100)
-        try await dependencies.bookClient.save(book)
         try await dependencies.bookClient.delete(book.id)
         #expect(try await current(dependencies.bingoClient.observeAll()) == [otherCard])
     }

@@ -41,9 +41,7 @@ struct LocalRepositoryBookTests {
             start: try #require(YearMonth(year: 2026, month: 4)),
             end: try #require(YearMonth(year: 2028, month: 3))
         )
-        var trashed = try makeBook(title: "ゴミ箱の本", createdAt: 10)
-        trashed.deletedAt = Date(timeIntervalSince1970: 20)
-        let books = [try makeBook(period: period), trashed]
+        let books = [try makeBook(period: period), try makeBook(title: "2冊目", createdAt: 10)]
 
         let client = try await makeClient(at: location)
         for book in books { try await client.save(book) }
@@ -115,5 +113,20 @@ struct LocalRepositoryBookTests {
         await #expect(throws: DomainError.storage) {
             try await currentBooks(client)
         }
+    }
+
+    @Test func 以前ゴミ箱に入れた本は本棚に戻る() async throws {
+        let container = try LocalStore.makeContainer(at: .inMemory)
+        let book = try makeBook()
+        let record = WishBookRecord(book)
+        record.deletedAt = Date(timeIntervalSince1970: 20)
+        let context = ModelContext(container)
+        context.insert(record)
+        try context.save()
+
+        let client = BookClient.local(
+            await .make(container: container), photoStore: PhotoStore(folder: .temporaryDirectory)
+        )
+        #expect(try await currentBooks(client) == [book])
     }
 }

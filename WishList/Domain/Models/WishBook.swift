@@ -11,8 +11,6 @@ nonisolated struct WishBook: Identifiable, Equatable, Sendable {
     var period: BookPeriod?
     let createdAt: Date
     var updatedAt: Date
-    /// ゴミ箱に入れた時刻。`nil`は削除されていない。
-    var deletedAt: Date?
 
     init(
         id: UUID,
@@ -22,8 +20,7 @@ nonisolated struct WishBook: Identifiable, Equatable, Sendable {
         decoration: BookDecoration,
         period: BookPeriod?,
         createdAt: Date,
-        updatedAt: Date,
-        deletedAt: Date? = nil
+        updatedAt: Date
     ) throws(DomainError) {
         self.id = id
         self.title = try title.trimmedOrThrow(.emptyBookTitle)
@@ -33,27 +30,6 @@ nonisolated struct WishBook: Identifiable, Equatable, Sendable {
         self.period = period
         self.createdAt = createdAt
         self.updatedAt = updatedAt
-        self.deletedAt = deletedAt
-    }
-
-    // MARK: - ゴミ箱
-
-    /// ゴミ箱に入れてから、元に戻せる日数。
-    static let trashRetentionDays = 30
-    private static let secondsPerDay: TimeInterval = 24 * 60 * 60
-
-    /// ゴミ箱に入れてから30日たち、元に戻せなくなったか。
-    func isTrashExpired(at now: Date) -> Bool {
-        guard let deletedAt else { return false }
-        return now.timeIntervalSince(deletedAt) >= Double(Self.trashRetentionDays) * Self.secondsPerDay
-    }
-
-    /// 完全に削除されるまでの日数。残りが1日に満たないときも1とする。ゴミ箱にない本は`nil`。
-    func remainingTrashDays(at now: Date) -> Int? {
-        guard let deletedAt else { return nil }
-        let elapsedDays = now.timeIntervalSince(deletedAt) / Self.secondsPerDay
-        // 端末の時計を戻しても、30日より長くは見せない。
-        return min(max(Int((Double(Self.trashRetentionDays) - elapsedDays).rounded(.up)), 0), Self.trashRetentionDays)
     }
 
     mutating func rename(to newTitle: String) throws(DomainError) {

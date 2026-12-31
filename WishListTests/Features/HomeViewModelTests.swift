@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct HomeViewModelTests {
-    private func makeBook(_ title: String, type: BookType = .personal, deletedAt: Date? = nil) throws -> WishBook {
+    private func makeBook(_ title: String, type: BookType = .personal) throws -> WishBook {
         try WishBook(
             id: UUID(),
             title: title,
@@ -13,8 +13,7 @@ struct HomeViewModelTests {
             decoration: .plain,
             period: nil,
             createdAt: Date(timeIntervalSince1970: 0),
-            updatedAt: Date(timeIntervalSince1970: 0),
-            deletedAt: deletedAt
+            updatedAt: Date(timeIntervalSince1970: 0)
         )
     }
 
@@ -89,11 +88,10 @@ struct HomeViewModelTests {
         #expect(viewModel.phase == .failed(message: DomainError.storage.localizedDescription))
     }
 
-    @Test func ゴミ箱の本と共有の本は並べない() async throws {
+    @Test func 共有の本は並べない() async throws {
         let personal = try makeBook("個人の本")
-        let trashed = try makeBook("ゴミ箱の本", deletedAt: .now)
         let shared = try makeBook("共有の本", type: .shared)
-        let viewModel = HomeViewModel(bookClient: makeClient([[personal, trashed, shared]]), wishClient: makeWishClient([[]]))
+        let viewModel = HomeViewModel(bookClient: makeClient([[personal, shared]]), wishClient: makeWishClient([[]]))
 
         await viewModel.observe()
 
@@ -123,35 +121,33 @@ struct HomeViewModelTests {
         #expect(viewModel.attempt != attempt)
     }
 
-    @Test func ゴミ箱に入れると本棚から消え閉じる途中の本は引ける() async throws {
-        let now = Date(timeIntervalSince1970: 100 * 86_400)
-        let book = try makeBook("本")
-        let expired = try makeBook("期限切れ", deletedAt: Date(timeIntervalSince1970: 0))
+    @Test func 削除すると本棚から消える() async throws {
+        let book = try makeBook("消す本")
+        let other = try makeBook("残す本")
         let updates = AsyncThrowingStream.makeStream(of: [WishBook].self)
         var client = makeClient([])
         client.observe = { updates.stream }
-        client.save = { updates.continuation.yield([$0, expired]) }
-        let viewModel = HomeViewModel(bookClient: client, wishClient: makeWishClient([[]]), now: { now })
-        updates.continuation.yield([book, expired])
+        client.delete = { id in updates.continuation.yield([book, other].filter { $0.id != id }) }
+        let viewModel = HomeViewModel(bookClient: client, wishClient: makeWishClient([[]]))
+        updates.continuation.yield([book, other])
         let observation = Task { await viewModel.observe() }
         while viewModel.phase == .loading { await Task.yield() }
-        #expect(viewModel.personalBooks == [book])
-        #expect(viewModel.trashedBookCount == 0)
+        #expect(viewModel.personalBooks == [book, other])
 
-        await viewModel.moveToTrash(book)
-        while !viewModel.personalBooks.isEmpty { await Task.yield() }
-        #expect(viewModel.trashedBookCount == 1)
-        #expect(viewModel.book(id: book.id)?.deletedAt == now)
-        #expect(viewModel.trashErrorMessage == nil)
+        await viewModel.delete(book)
+        while viewModel.personalBooks.count == 2 { await Task.yield() }
+        #expect(viewModel.personalBooks == [other])
+        #expect(viewModel.book(id: book.id) == nil)
+        #expect(viewModel.deleteErrorMessage == nil)
         updates.continuation.finish()
         await observation.value
     }
 
-    @Test func ゴミ箱に入れられないと理由を出す() async throws {
+    @Test func 削除できないと理由を出す() async throws {
         var client = makeClient([])
-        client.save = { _ in throw DomainError.storage }
+        client.delete = { _ in throw DomainError.storage }
         let viewModel = HomeViewModel(bookClient: client, wishClient: makeWishClient([]))
-        await viewModel.moveToTrash(try makeBook("本"))
-        #expect(viewModel.trashErrorMessage == DomainError.storage.localizedDescription)
+        await viewModel.delete(try makeBook("本"))
+        #expect(viewModel.deleteErrorMessage == DomainError.storage.localizedDescription)
     }
 }

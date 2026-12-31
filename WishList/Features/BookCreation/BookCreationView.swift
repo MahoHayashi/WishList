@@ -150,8 +150,7 @@ struct BookCreationView: View {
     BookCreationView(bookClient: BookClient(
         observe: { AsyncThrowingStream { $0.finish() } },
         save: { _ in throw DomainError.storage },
-        delete: { _ in },
-        deleteExpired: { _ in }
+        delete: { _ in }
     )) { _ in }
 }
 

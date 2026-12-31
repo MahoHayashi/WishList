@@ -8,17 +8,17 @@ struct BingoListViewModelTests {
         AsyncThrowingStream { $0.yield(value); $0.finish() }
     }
 
-    private func makeBook(_ title: String, type: BookType = .personal, deletedAt: Date? = nil) throws -> WishBook {
+    private func makeBook(_ title: String, type: BookType = .personal) throws -> WishBook {
         try WishBook(
             id: UUID(), title: title, type: type, themeColor: .sage, decoration: .plain, period: nil,
-            createdAt: .now, updatedAt: .now, deletedAt: deletedAt
+            createdAt: .now, updatedAt: .now
         )
     }
 
     private func makeViewModel(books: [WishBook], cards: [BingoCard], wishes: [Wish]) -> BingoListViewModel {
         BingoListViewModel(
             bookClient: BookClient(
-                observe: { stream(books) }, save: { _ in }, delete: { _ in }, deleteExpired: { _ in }
+                observe: { stream(books) }, save: { _ in }, delete: { _ in }
             ),
             bingoClient: BingoClient(
                 observeAll: { stream(cards) }, observe: { _ in stream([]) }, save: { _ in }, delete: { _ in }
@@ -48,16 +48,13 @@ struct BingoListViewModelTests {
         #expect(viewModel.items.allSatisfy { !$0.isComplete })
     }
 
-    @Test func ゴミ箱の本と共有の本のBingoは並べない() async throws {
-        let trashed = try makeBook("ゴミ箱の本", deletedAt: .now)
+    @Test func 共有の本のBingoは並べない() async throws {
         let shared = try makeBook("共有の本", type: .shared)
-        let cards = [trashed, shared].map { BingoCard.sample(size: .three, bookID: $0.id).card }
-        let viewModel = makeViewModel(books: [trashed, shared], cards: cards, wishes: [])
+        let cards = [shared].map { BingoCard.sample(size: .three, bookID: $0.id).card }
+        let viewModel = makeViewModel(books: [shared], cards: cards, wishes: [])
         await viewModel.observe()
         #expect(viewModel.phase == .loaded)
         #expect(viewModel.items.isEmpty)
-        // 閉じる途中の画面のために、ゴミ箱に入れた本も引ける。
-        #expect(viewModel.book(id: trashed.id) == trashed)
     }
 
     @Test func FREEを除く全部のマスを達成すると完成になる() async throws {
@@ -95,17 +92,17 @@ struct BingoListViewModelTests {
         #expect(viewModel.attempt == 1)
     }
 
-    @Test func ゴミ箱に入れられないとメッセージを出す() async throws {
+    @Test func 本を削除できないとメッセージを出す() async throws {
         let preview = AppDependencies.preview()
         let viewModel = BingoListViewModel(
             bookClient: BookClient(
-                observe: preview.bookClient.observe, save: { _ in throw DomainError.storage },
-                delete: { _ in }, deleteExpired: { _ in }
+                observe: preview.bookClient.observe, save: { _ in },
+                delete: { _ in throw DomainError.storage }
             ),
             bingoClient: preview.bingoClient,
             wishClient: preview.wishClient
         )
-        await viewModel.moveToTrash(try makeBook("本"))
-        #expect(viewModel.trashErrorMessage == DomainError.storage.localizedDescription)
+        await viewModel.delete(try makeBook("本"))
+        #expect(viewModel.deleteErrorMessage == DomainError.storage.localizedDescription)
     }
 }
