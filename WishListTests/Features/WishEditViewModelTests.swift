@@ -145,7 +145,7 @@ struct WishEditViewModelTests {
         let photos = [WishPhoto.sample(), .sample()]
         let viewModel = makeViewModel(
             wish,
-            memoryClient: MemoryClient(observe: { _ in AsyncThrowingStream { $0.finish() } }, save: { saved.continuation.yield($0) }),
+            memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in AsyncThrowingStream { $0.finish() } }, save: { saved.continuation.yield($0) }),
             photoClient: PhotoClient(add: { photos[Int($0[0])] }, load: { _, _ in throw DomainError.storage })
         )
         await viewModel.addPhotos([{ Data([0]) }, { Data([1]) }])
@@ -164,7 +164,7 @@ struct WishEditViewModelTests {
     @Test func 思い出を変えていなければ保存しない() async throws {
         let viewModel = makeViewModel(
             try makeWish(),
-            memoryClient: MemoryClient(observe: { _ in AsyncThrowingStream { $0.finish() } }, save: { _ in Issue.record("保存してはいけない") })
+            memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in AsyncThrowingStream { $0.finish() } }, save: { _ in Issue.record("保存してはいけない") })
         )
         #expect(await viewModel.save())
     }
@@ -192,7 +192,7 @@ struct WishEditViewModelTests {
         let viewModel = makeViewModel(
             wish,
             memory: memory,
-            memoryClient: MemoryClient(observe: { _ in AsyncThrowingStream { $0.finish() } }, save: { _ in Issue.record("保存してはいけない") })
+            memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in AsyncThrowingStream { $0.finish() } }, save: { _ in Issue.record("保存してはいけない") })
         )
         #expect(!viewModel.showsMemory)
         #expect(await viewModel.save())

@@ -39,7 +39,7 @@ struct WishListViewModelTests {
         return WishListViewModel(
             bookID: bookID,
             wishClient: wishClient,
-            categoryClient: CategoryClient(observe: { _ in stream(categories) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
+            categoryClient: CategoryClient(observe: { _ in stream(categories) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
         )
     }
 
@@ -90,7 +90,7 @@ struct WishListViewModelTests {
         let (updates, continuation) = AsyncThrowingStream.makeStream(of: [Wish].self)
         var wishClient = WishClient.preview([])
         wishClient.observe = { _ in updates }
-        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
         let wishes = try makeWishes(13)
         let observation = Task { await viewModel.observe() }
         continuation.yield(wishes)
@@ -124,7 +124,7 @@ struct WishListViewModelTests {
         let (updates, continuation) = AsyncThrowingStream.makeStream(of: [WishList.Category].self)
         var wishClient = WishClient.preview([])
         wishClient.observe = { _ in stream([[]]) }
-        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in updates }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
+        let viewModel = WishListViewModel(bookID: bookID, wishClient: wishClient, categoryClient: CategoryClient(observe: { _ in updates }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview)
         let observation = Task { await viewModel.observe() }
         continuation.yield(categories)
         while viewModel.phase == .loading { await Task.yield() }
@@ -222,7 +222,7 @@ struct WishListViewModelTests {
         let viewModel = WishListViewModel(
             bookID: bookID,
             wishClient: client,
-            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
+            categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }), memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([[]]) }, save: { _ in }), photoClient: .preview
         )
         await viewModel.observe()
         await viewModel.toggleCompletion(wishID: wishes[0].id)
@@ -274,7 +274,7 @@ struct WishListViewModelTests {
             bookID: bookID,
             wishClient: wishClient,
             categoryClient: CategoryClient(observe: { _ in stream([[]]) }, save: { _ in }, delete: { _ in }),
-            memoryClient: MemoryClient(observe: { _ in stream([memories]) }, save: { _ in }),
+            memoryClient: MemoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([memories]) }, save: { _ in }),
             photoClient: .preview
         )
         await viewModel.observe()

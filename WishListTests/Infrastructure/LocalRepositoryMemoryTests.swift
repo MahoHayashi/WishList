@@ -148,6 +148,7 @@ struct LocalRepositoryMemoryTests {
         #expect(try await current(dependencies.categoryClient.observe(other.id)).count == CategoryPreset.allCases.count)
         #expect(try await current(dependencies.memoryClient.observe(book.id)) == [])
         #expect(try await current(dependencies.memoryClient.observe(other.id)) == [otherMemory])
+        #expect(try await current(dependencies.memoryClient.observeAll()) == [otherMemory])
         #expect(try fileCount() == 4)
     }
 
