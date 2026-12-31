@@ -29,27 +29,26 @@ struct BingoListView: View {
                 .navigationDestination(item: $opened) { opened in
                     // idから引くことで、本を編集したときに開いている画面にも反映される。
                     if let book = viewModel.book(id: opened.bookID) {
-                        BookDetailView(book: book, bingoCardID: opened.cardID, dependencies: dependencies) {
-                            self.opened = nil
-                            Task { await viewModel.moveToTrash(book) }
-                        }
+                        BookDetailView(
+                            book: book,
+                            bingoCardID: opened.cardID,
+                            dependencies: dependencies,
+                            setArchived: { isArchived in
+                                self.opened = nil
+                                Task { await viewModel.setArchived(isArchived, book) }
+                            },
+                            moveToTrash: {
+                                self.opened = nil
+                                Task { await viewModel.moveToTrash(book) }
+                            }
+                        )
                     }
                 }
         }
         .tint(AppColor.textStrong)
         // 本を開いている間も変更を受け取れるよう、NavigationStackの外側に付ける。
         .task(id: viewModel.attempt) { await viewModel.observe() }
-        .alert(
-            "ゴミ箱に入れられませんでした",
-            isPresented: Binding(
-                get: { viewModel.trashErrorMessage != nil },
-                set: { if !$0 { viewModel.trashErrorMessage = nil } }
-            )
-        ) {
-            Button("OK") {}
-        } message: {
-            Text(viewModel.trashErrorMessage ?? "")
-        }
+        .bookActionAlert($viewModel.actionError)
     }
 
     private var list: some View {

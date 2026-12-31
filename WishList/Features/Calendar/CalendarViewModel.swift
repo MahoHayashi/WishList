@@ -36,7 +36,7 @@ final class CalendarViewModel {
     var opened: Opened?
     var adding: Adding?
     private(set) var filter: CalendarFilter
-    /// ゴミ箱の本を除いた、すべての本。
+    /// 本棚にあるすべての本。ゴミ箱の本と、アーカイブした本は含まない。
     var availableBooks: [WishBook] { books ?? [] }
     /// Wishを開けなかったときのメッセージ。画面が閉じると`nil`に戻す。
     var openErrorMessage: String?
@@ -96,7 +96,7 @@ final class CalendarViewModel {
 
     func book(of wish: Wish) -> WishBook? { books?.first { $0.id == wish.bookID } }
 
-    /// 絞り込んでいる本。選んだ本がゴミ箱に入ったら、すべての本に戻る。
+    /// 絞り込んでいる本。選んだ本が本棚からなくなったら、すべての本に戻る。
     var selectedBookID: UUID? {
         availableBooks.contains { $0.id == filter.bookID } ? filter.bookID : nil
     }
@@ -219,7 +219,7 @@ final class CalendarViewModel {
     private func observeBooks() async throws {
         for try await books in bookClient.observe() {
             // ゴミ箱の本のWishは出さない。
-            self.books = books.filter { $0.deletedAt == nil }
+            self.books = books.filter(\.isOnShelf)
             update()
         }
     }

@@ -8,6 +8,7 @@ struct HomeView: View {
     @State private var createdBookID: UUID?
     /// 開いている本。`nil`は本棚を表示している。
     @State private var openedBookID: UUID?
+    @State private var isShowingArchive = false
     @State private var isShowingTrash = false
     @Environment(\.scenePhase) private var scenePhase
     private let dependencies: AppDependencies
@@ -27,11 +28,22 @@ struct HomeView: View {
                 .navigationDestination(item: $openedBookID) { id in
                     // idから引くことで、本を編集したときに開いている画面にも反映される。
                     if let book = viewModel.book(id: id) {
-                        BookDetailView(book: book, dependencies: dependencies) {
-                            openedBookID = nil
-                            Task { await viewModel.moveToTrash(book) }
-                        }
+                        BookDetailView(
+                            book: book,
+                            dependencies: dependencies,
+                            setArchived: { isArchived in
+                                openedBookID = nil
+                                Task { await viewModel.setArchived(isArchived, book) }
+                            },
+                            moveToTrash: {
+                                openedBookID = nil
+                                Task { await viewModel.moveToTrash(book) }
+                            }
+                        )
                     }
+                }
+                .navigationDestination(isPresented: $isShowingArchive) {
+                    ArchivedBooksView(dependencies: dependencies)
                 }
                 .navigationDestination(isPresented: $isShowingTrash) {
                     TrashView(bookClient: dependencies.bookClient)
@@ -43,17 +55,7 @@ struct HomeView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { Task { await viewModel.deleteExpiredBooks() } }
         }
-        .alert(
-            "ゴミ箱に入れられませんでした",
-            isPresented: Binding(
-                get: { viewModel.trashErrorMessage != nil },
-                set: { if !$0 { viewModel.trashErrorMessage = nil } }
-            )
-        ) {
-            Button("OK") {}
-        } message: {
-            Text(viewModel.trashErrorMessage ?? "")
-        }
+        .bookActionAlert($viewModel.actionError)
     }
 
     private var shelf: some View {
@@ -69,7 +71,7 @@ struct HomeView: View {
                     .padding(.trailing, AppSpacing.screenHorizontal + AppSize.minimumTapTarget + AppSpacing.cardGap)
                 // 本棚は画面の端まで広げるため、左右の余白は中身ごとに付ける。
                 content
-                if viewModel.phase == .loaded, viewModel.trashedBookCount > 0 { trashButton }
+                if viewModel.phase == .loaded { managementLinks }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, AppSpacing.section)
@@ -86,16 +88,32 @@ struct HomeView: View {
         }
     }
 
-    /// プロフィールの画面ができるまでの、ゴミ箱の入口。
-    private var trashButton: some View {
-        Button {
-            isShowingTrash = true
-        } label: {
+    /// プロフィールの画面ができるまでの、Archived Booksとゴミ箱の入口。本があるものだけ出す。
+    private var managementLinks: some View {
+        VStack(spacing: AppSpacing.formInner) {
+            if viewModel.archivedBookCount > 0 {
+                managementLink("Archived Books", systemImage: "archivebox", count: viewModel.archivedBookCount) {
+                    isShowingArchive = true
+                }
+            }
+            if viewModel.trashedBookCount > 0 {
+                managementLink("ゴミ箱", systemImage: "trash", count: viewModel.trashedBookCount) {
+                    isShowingTrash = true
+                }
+            }
+        }
+        .padding(.horizontal, AppSpacing.screenHorizontal)
+    }
+
+    private func managementLink(
+        _ title: String, systemImage: String, count: Int, open: @escaping () -> Void
+    ) -> some View {
+        Button(action: open) {
             HStack(spacing: AppSpacing.formInner) {
-                Image(systemName: "trash")
-                Text("ゴミ箱")
+                Image(systemName: systemImage)
+                Text(title)
                 Spacer()
-                Text("\(viewModel.trashedBookCount)冊")
+                Text("\(count)冊")
                     .font(AppFont.caption.font)
                     .foregroundStyle(AppColor.textSub)
                 Image(systemName: "chevron.right")
@@ -111,7 +129,6 @@ struct HomeView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, AppSpacing.screenHorizontal)
         .accessibilityElement(children: .combine)
     }
 

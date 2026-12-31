@@ -6,7 +6,9 @@ struct WishListView: View {
     private let bookID: UUID
     private let theme: BookThemeColor
     private let dependencies: AppDependencies
+    private let isArchived: Bool
     private let editBook: () -> Void
+    private let setArchived: (Bool) -> Void
     private let trashBook: () -> Void
 
     @State private var isAddingWish = false
@@ -36,9 +38,12 @@ struct WishListView: View {
         viewModel: WishListViewModel,
         dependencies: AppDependencies,
         editBook: @escaping () -> Void,
+        setArchived: @escaping (Bool) -> Void,
         trashBook: @escaping () -> Void
     ) {
+        isArchived = book.archivedAt != nil
         self.editBook = editBook
+        self.setArchived = setArchived
         self.trashBook = trashBook
         bookID = book.id
         theme = book.themeColor
@@ -185,6 +190,12 @@ struct WishListView: View {
     private var bookMenu: some View {
         Menu {
             Button("本を編集", systemImage: "pencil", action: editBook)
+            Button(
+                isArchived ? "本棚に戻す" : "アーカイブする",
+                systemImage: isArchived ? "books.vertical" : "archivebox"
+            ) {
+                setArchived(!isArchived)
+            }
             Button("ゴミ箱に入れる", systemImage: "trash", role: .destructive, action: trashBook)
         } label: {
             Label("本の操作", systemImage: "ellipsis")

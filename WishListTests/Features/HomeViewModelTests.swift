@@ -142,7 +142,7 @@ struct HomeViewModelTests {
         while !viewModel.personalBooks.isEmpty { await Task.yield() }
         #expect(viewModel.trashedBookCount == 1)
         #expect(viewModel.book(id: book.id)?.deletedAt == now)
-        #expect(viewModel.trashErrorMessage == nil)
+        #expect(viewModel.actionError == nil)
         updates.continuation.finish()
         await observation.value
     }
@@ -152,6 +152,24 @@ struct HomeViewModelTests {
         client.save = { _ in throw DomainError.storage }
         let viewModel = HomeViewModel(bookClient: client, wishClient: makeWishClient([]))
         await viewModel.moveToTrash(try makeBook("本"))
-        #expect(viewModel.trashErrorMessage == DomainError.storage.localizedDescription)
+        #expect(viewModel.actionError == .trash(DomainError.storage))
+        await viewModel.setArchived(true, try makeBook("本"))
+        #expect(viewModel.actionError == .archive(DomainError.storage, isArchived: true))
+    }
+
+    @Test func アーカイブした本は本棚に並べず数だけ出す() async throws {
+        let shelved = try makeBook("本棚")
+        var archived = try makeBook("アーカイブ")
+        archived.archivedAt = .now
+        var trashed = try makeBook("アーカイブしてからゴミ箱", deletedAt: .now)
+        trashed.archivedAt = .now
+        let viewModel = HomeViewModel(
+            bookClient: makeClient([[shelved, archived, trashed]]), wishClient: makeWishClient([[]])
+        )
+        await viewModel.observe()
+        #expect(viewModel.personalBooks == [shelved])
+        #expect(viewModel.archivedBookCount == 1)
+        #expect(viewModel.trashedBookCount == 1)
+        #expect(viewModel.book(id: archived.id) == archived)
     }
 }

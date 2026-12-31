@@ -26,12 +26,12 @@ final class BingoListViewModel {
 
     /// 本、Bingo、Wishがすべてそろうまでは`loading`。
     private(set) var phase = Phase.loading
-    /// ゴミ箱に入れられなかったときのメッセージ。画面が閉じると`nil`に戻す。
-    var trashErrorMessage: String?
+    /// アーカイブやゴミ箱の操作に失敗したときの内容。画面が閉じると`nil`に戻す。
+    var actionError: BookActionError?
     /// 値を変えると、画面が購読をやり直す。
     private(set) var attempt = 0
 
-    /// ゴミ箱の本も含む。
+    /// ゴミ箱の本と、アーカイブした本も含む。
     private var books: [WishBook]?
     private var cards: [BingoCard]?
     private var wishesByBook: [UUID: [Wish]]?
@@ -53,10 +53,10 @@ final class BingoListViewModel {
         self.now = now
     }
 
-    /// 本棚と同じ本の順。同じ本の中では作った順。ゴミ箱の本と、共有の本のBingoは含まない。
+    /// 本棚と同じ本の順。同じ本の中では作った順。ゴミ箱の本、アーカイブした本、共有の本のBingoは含まない。
     var items: [Item] {
         let cardsByBook = Dictionary(grouping: cards ?? [], by: \.bookID)
-        return (books ?? []).filter { $0.deletedAt == nil && $0.type == .personal }.flatMap { book in
+        return (books ?? []).filter { $0.isOnShelf && $0.type == .personal }.flatMap { book in
             (cardsByBook[book.id] ?? []).enumerated().map { index, card in
                 Item(
                     card: card,
@@ -68,7 +68,7 @@ final class BingoListViewModel {
         }
     }
 
-    /// 開いている本。閉じる途中でも表示が消えないよう、ゴミ箱に入れた直後の本も返す。
+    /// 開いている本。閉じる途中でも表示が消えないよう、ゴミ箱に入れるかアーカイブした直後の本も返す。
     func book(id: UUID) -> WishBook? {
         books?.first { $0.id == id }
     }
@@ -77,7 +77,15 @@ final class BingoListViewModel {
         do {
             try await bookClient.moveToTrash(book, at: now())
         } catch {
-            trashErrorMessage = error.localizedDescription
+            actionError = .trash(error)
+        }
+    }
+
+    func setArchived(_ isArchived: Bool, _ book: WishBook) async {
+        do {
+            try await bookClient.setArchived(isArchived, book, at: now())
+        } catch {
+            actionError = .archive(error, isArchived: isArchived)
         }
     }
 

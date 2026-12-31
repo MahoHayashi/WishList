@@ -13,15 +13,16 @@ final class HomeViewModel {
 
     /// 本とWishの両方がそろうまでは`loading`。先に本だけ出すと、達成数が一瞬0になるため。
     private(set) var phase = Phase.loading
-    /// 個人の本。作成日順。ゴミ箱の本は含まない。
-    var personalBooks: [WishBook] { books.filter { $0.deletedAt == nil } }
+    /// 個人の本。作成日順。ゴミ箱の本と、アーカイブした本は含まない。
+    var personalBooks: [WishBook] { books.filter(\.isOnShelf) }
+    var archivedBookCount: Int { books.count { $0.deletedAt == nil && $0.archivedAt != nil } }
     /// ゴミ箱の本の数。元に戻せなくなった本は含まない。
     var trashedBookCount: Int { books.count { $0.deletedAt != nil && !$0.isTrashExpired(at: now()) } }
-    /// ゴミ箱に入れられなかったときのメッセージ。画面が閉じると`nil`に戻す。
-    var trashErrorMessage: String?
+    /// アーカイブやゴミ箱の操作に失敗したときの内容。画面が閉じると`nil`に戻す。
+    var actionError: BookActionError?
     /// 値を変えると、画面が購読をやり直す。
     private(set) var attempt = 0
-    /// 個人の本。ゴミ箱の本も含む。
+    /// 個人の本。ゴミ箱の本と、アーカイブした本も含む。
     private var books: [WishBook] = []
     private var progressByBook: [UUID: WishProgress]?
     private var hasBooks = false
@@ -39,7 +40,7 @@ final class HomeViewModel {
         progressByBook?[book.id] ?? WishProgress(wishes: [])
     }
 
-    /// 開いている本。閉じる途中でも表示が消えないよう、ゴミ箱に入れた直後の本も返す。
+    /// 開いている本。閉じる途中でも表示が消えないよう、ゴミ箱に入れるかアーカイブした直後の本も返す。
     func book(id: UUID) -> WishBook? {
         books.first { $0.id == id }
     }
@@ -48,7 +49,15 @@ final class HomeViewModel {
         do {
             try await bookClient.moveToTrash(book, at: now())
         } catch {
-            trashErrorMessage = error.localizedDescription
+            actionError = .trash(error)
+        }
+    }
+
+    func setArchived(_ isArchived: Bool, _ book: WishBook) async {
+        do {
+            try await bookClient.setArchived(isArchived, book, at: now())
+        } catch {
+            actionError = .archive(error, isArchived: isArchived)
         }
     }
 

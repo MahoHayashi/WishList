@@ -4,6 +4,7 @@ import SwiftUI
 struct BookDetailView: View {
     let book: WishBook
     let dependencies: AppDependencies
+    let setArchived: (Bool) -> Void
     let moveToTrash: () -> Void
 
     /// Bingoの一覧から開いたBingo。
@@ -19,12 +20,14 @@ struct BookDetailView: View {
         book: WishBook,
         bingoCardID: UUID? = nil,
         dependencies: AppDependencies,
+        setArchived: @escaping (Bool) -> Void,
         moveToTrash: @escaping () -> Void
     ) {
         self.bingoCardID = bingoCardID
         _chapter = State(initialValue: bingoCardID == nil ? .wishList : .bingo)
         self.book = book
         self.dependencies = dependencies
+        self.setArchived = setArchived
         self.moveToTrash = moveToTrash
         _wishListViewModel = State(initialValue: WishListViewModel(
             bookID: book.id,
@@ -45,6 +48,7 @@ struct BookDetailView: View {
                         viewModel: wishListViewModel,
                         dependencies: dependencies,
                         editBook: { isEditing = true },
+                        setArchived: setArchived,
                         trashBook: { isConfirmingTrash = true }
                     )
                 case .bingo: BingoView(book: book, cardID: bingoCardID, dependencies: dependencies)
@@ -105,6 +109,7 @@ private struct BookDetailPreview: View {
                 BookDetailView(
                     book: book,
                     dependencies: .preview(wishes: wishes, categories: categories, memories: WishMemory.samples(for: wishes)),
+                    setArchived: { _ in },
                     moveToTrash: {}
                 )
             }

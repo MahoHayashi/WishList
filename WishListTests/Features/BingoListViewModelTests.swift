@@ -48,11 +48,13 @@ struct BingoListViewModelTests {
         #expect(viewModel.items.allSatisfy { !$0.isComplete })
     }
 
-    @Test func ゴミ箱の本と共有の本のBingoは並べない() async throws {
+    @Test func ゴミ箱の本とアーカイブした本と共有の本のBingoは並べない() async throws {
         let trashed = try makeBook("ゴミ箱の本", deletedAt: .now)
         let shared = try makeBook("共有の本", type: .shared)
-        let cards = [trashed, shared].map { BingoCard.sample(size: .three, bookID: $0.id).card }
-        let viewModel = makeViewModel(books: [trashed, shared], cards: cards, wishes: [])
+        var archived = try makeBook("アーカイブ")
+        archived.archivedAt = .now
+        let cards = [trashed, archived, shared].map { BingoCard.sample(size: .three, bookID: $0.id).card }
+        let viewModel = makeViewModel(books: [trashed, archived, shared], cards: cards, wishes: [])
         await viewModel.observe()
         #expect(viewModel.phase == .loaded)
         #expect(viewModel.items.isEmpty)
@@ -106,6 +108,6 @@ struct BingoListViewModelTests {
             wishClient: preview.wishClient
         )
         await viewModel.moveToTrash(try makeBook("本"))
-        #expect(viewModel.trashErrorMessage == DomainError.storage.localizedDescription)
+        #expect(viewModel.actionError == .trash(DomainError.storage))
     }
 }

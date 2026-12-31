@@ -81,15 +81,19 @@ struct CalendarViewModelTests {
         #expect(viewModel.selectedDate == other)
     }
 
-    @Test func ゴミ箱の本を除いて予定と写真を出す() async throws {
+    @Test func ゴミ箱の本とアーカイブした本を除いて予定と写真を出す() async throws {
         let book = try makeBook()
         let trashed = try makeBook(deletedAt: now)
         let planned = try makeWish(in: book, planned: "2026-12-31")
         let completed = try makeWish(in: book, completed: "2026-12-06")
-        let hidden = try makeWish(in: trashed, planned: "2026-12-31")
+        var archived = try makeBook()
+        archived.archivedAt = now
+        let hidden = try [trashed, archived].map { try makeWish(in: $0, planned: "2026-12-31") }
         var memory = WishMemory(for: completed)
         try memory.add(.sample())
-        let viewModel = try makeViewModel(books: [book, trashed], wishes: [planned, completed, hidden], memories: [memory])
+        let viewModel = try makeViewModel(
+            books: [book, trashed, archived], wishes: [planned, completed] + hidden, memories: [memory]
+        )
         await viewModel.observe()
 
         #expect(viewModel.phase == .loaded)
