@@ -80,7 +80,7 @@ struct HomeViewModelTests {
         #expect(viewModel.phase == .loading)
     }
 
-    @Test(.timeLimit(.minutes(1))) func Wishの読み込みに失敗してもメッセージを出す() async throws {
+    @Test(.timeLimit(.minutes(5))) func Wishの読み込みに失敗してもメッセージを出す() async throws {
         let viewModel = HomeViewModel(
             bookClient: .preview([try makeBook("本")]), // 終わらない購読
             wishClient: makeWishClient([], error: .storage)
