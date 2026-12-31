@@ -14,9 +14,7 @@ struct BingoView: View {
             bookID: book.id,
             bingoClient: dependencies.bingoClient,
             wishClient: dependencies.wishClient,
-            categoryClient: dependencies.categoryClient,
-            memoryClient: dependencies.memoryClient,
-            photoClient: dependencies.photoClient
+            categoryClient: dependencies.categoryClient
         ))
     }
 
@@ -81,7 +79,7 @@ struct BingoView: View {
                 .font(AppFont.itemTitle.font)
                 .foregroundStyle(result.lines.isEmpty ? AppColor.textSub : AppColor.accentText)
                 .frame(minHeight: AppSize.bingoLineCountHeight, alignment: .leading)
-            BingoGrid(card: card, result: result, title: viewModel.title(of:), photo: viewModel.photo(of:))
+            BingoGrid(card: card, result: result, title: viewModel.title(of:))
         }
     }
 }

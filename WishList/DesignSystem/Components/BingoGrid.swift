@@ -8,8 +8,6 @@ struct BingoGrid: View {
     var result: BingoResult?
     /// 置いてあるWishのタイトル。
     let title: (_ wishID: UUID) -> String?
-    /// 達成したマスに出す写真。
-    var photo: (_ wishID: UUID) -> CGImage? = { _ in nil }
     var tapCell: ((_ position: Int) -> Void)?
 
     private var side: Int { card.size.rawValue }
@@ -63,8 +61,7 @@ struct BingoGrid: View {
     private func content(at position: Int) -> BingoCell.Content {
         if position == card.freePosition { return .free }
         guard let wishID = card.wishIDs[position], let title = title(wishID) else { return .empty }
-        let isCompleted = result?.completedPositions.contains(position) ?? false
-        return .wish(title: title, isCompleted: isCompleted, photo: isCompleted ? photo(wishID) : nil)
+        return .wish(title: title, isCompleted: result?.completedPositions.contains(position) ?? false)
     }
 
     private func isInLine(_ position: Int) -> Bool {
@@ -90,7 +87,7 @@ struct BingoGrid: View {
         let detail = switch content(at: position) {
         case .free: ["FREE"]
         case .empty: ["空きマス"]
-        case .wish(let title, let isCompleted, _): isCompleted ? [title, "達成済み"] : [title]
+        case .wish(let title, let isCompleted): isCompleted ? [title, "達成済み"] : [title]
         }
         return ([place] + detail + line).joined(separator: "、")
     }
@@ -101,7 +98,7 @@ private struct BingoCell: View {
     enum Content {
         case empty
         case free
-        case wish(title: String, isCompleted: Bool, photo: CGImage?)
+        case wish(title: String, isCompleted: Bool)
     }
 
     let content: Content
@@ -150,11 +147,7 @@ private struct BingoCell: View {
                         Text("FREE").font(font).foregroundStyle(AppColor.textStrong).lineLimit(1).minimumScaleFactor(0.7)
                     }
                 }
-        case .wish(_, _, let photo?):
-            Color.clear.overlay {
-                Image(decorative: photo, scale: 1).resizable().scaledToFill()
-            }
-        case .wish(let title, let isCompleted, nil):
+        case .wish(let title, let isCompleted):
             color.overlay {
                 VStack(spacing: 3) {
                     if isCompleted {
