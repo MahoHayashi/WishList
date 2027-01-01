@@ -7,6 +7,20 @@ struct BingoListViewModelTests {
     /// カテゴリを読めない本のid。
     private nonisolated static let unreadableBookID = UUID()
 
+    private var categoryClient: CategoryClient {
+        var client = AppDependencies.preview().categoryClient
+        client.observe = { bookID in
+            AsyncThrowingStream {
+                if bookID == Self.unreadableBookID {
+                    $0.finish(throwing: DomainError.storage)
+                } else {
+                    $0.yield((try? WishList.Category.presets(for: bookID)) ?? []) // 終わらない購読
+                }
+            }
+        }
+        return client
+    }
+
     private nonisolated func stream<Value: Sendable>(_ value: Value) -> AsyncThrowingStream<Value, any Error> {
         AsyncThrowingStream { $0.yield(value); $0.finish() }
     }
@@ -23,18 +37,7 @@ struct BingoListViewModelTests {
             bookClient: BookClient(
                 observe: { stream(books) }, save: { _ in }, delete: { _ in }
             ),
-            categoryClient: CategoryClient(
-                observe: { bookID in
-                    AsyncThrowingStream {
-                        if bookID == Self.unreadableBookID {
-                            $0.finish(throwing: DomainError.storage)
-                        } else {
-                            $0.yield((try? WishList.Category.presets(for: bookID)) ?? []) // 終わらない購読
-                        }
-                    }
-                },
-                save: { _ in }, delete: { _ in }
-            ),
+            categoryClient: categoryClient,
             bingoClient: BingoClient(
                 observeAll: { stream(cards) }, observe: { _ in stream([]) }, save: { _ in }, delete: { _ in }
             ),
