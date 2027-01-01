@@ -8,7 +8,8 @@ struct ProfileViewModelTests {
         client: ProfileClient = .inMemory(), dependencies: AppDependencies = .preview(), photoClient: PhotoClient = .preview
     ) -> ProfileViewModel {
         ProfileViewModel(
-            profileClient: client, bookClient: dependencies.bookClient, wishClient: dependencies.wishClient, photoClient: photoClient
+            profileClient: client, bookClient: dependencies.bookClient, wishClient: dependencies.wishClient, photoClient: photoClient,
+            reminders: ReminderViewModel(dependencies: dependencies)
         )
     }
 

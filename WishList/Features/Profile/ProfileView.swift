@@ -12,9 +12,12 @@ struct ProfileView: View {
 
     var body: some View {
         ScrollView {
-            card
-                .padding(.horizontal, AppSpacing.screenHorizontal)
-                .padding(.vertical, AppSpacing.cardGap)
+            VStack(alignment: .leading, spacing: AppSpacing.section) {
+                card
+                settings
+            }
+            .padding(.horizontal, AppSpacing.screenHorizontal)
+            .padding(.vertical, AppSpacing.cardGap)
         }
         .background(AppColor.background)
         .navigationTitle("Profile")
@@ -86,6 +89,27 @@ struct ProfileView: View {
         .padding(.vertical, 20)
         .background(AppColor.surfaceTint, in: .rect(cornerRadius: AppRadius.card))
         .overlay { RoundedRectangle(cornerRadius: AppRadius.card).strokeBorder(AppColor.line) }
+    }
+
+    private var settings: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.formInner) {
+            Text("設定")
+                .font(AppFont.itemTitle.font)
+                .foregroundStyle(AppColor.text)
+                .padding(.leading, 4)
+                .accessibilityAddTraits(.isHeader)
+            NavigationLink {
+                ReminderSettingsView(viewModel: viewModel.reminders)
+            } label: {
+                SettingsRow(
+                    title: "通知設定", detail: "期限と予定日の前日のお知らせ",
+                    systemImage: "bell", colors: .notification
+                )
+            }
+            .buttonStyle(.plain)
+            .background(AppColor.surface, in: .rect(cornerRadius: AppRadius.card))
+            .overlay { RoundedRectangle(cornerRadius: AppRadius.card).strokeBorder(AppColor.line) }
+        }
     }
 
     private var avatar: some View {
@@ -168,6 +192,41 @@ struct ProfileView: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
+    }
+}
+
+/// 「設定」の1行。
+private struct SettingsRow: View {
+    let title: String
+    let detail: String
+    let systemImage: String
+    let colors: TagColors
+
+    var body: some View {
+        HStack(spacing: AppSpacing.cardGap) {
+            Image(systemName: systemImage)
+                .font(.system(size: 17))
+                .foregroundStyle(colors.text)
+                .frame(width: AppSize.settingsIcon, height: AppSize.settingsIcon)
+                .background(colors.background, in: .circle)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(AppFont.button.font)
+                    .foregroundStyle(AppColor.textStrong)
+                Text(detail)
+                    .font(AppFont.caption.font)
+                    .foregroundStyle(AppColor.textSub)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(AppColor.text)
+        }
+        .padding(.horizontal, AppSpacing.inputHorizontal)
+        .padding(.vertical, AppSpacing.cardGap)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 }
 
