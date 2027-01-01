@@ -105,17 +105,47 @@ struct BookCoverPreview: View {
     }
 }
 
+/// 本を選ぶ一覧に並べる、小さな表紙。文字は線で表し、読み上げない。
+struct BookCoverThumbnail: View {
+    let theme: BookThemeColor
+    let decoration: BookDecoration
+
+    private static let scale = AppSize.bookThumbnail.width / 146
+
+    var body: some View {
+        BookCoverBase(theme: theme, spineWidth: 5, radiusScale: 0.4)
+            .overlay(alignment: .topLeading) {
+                CoverDecorationView(decoration: decoration)
+                    .scaleEffect(Self.scale, anchor: .topLeading)
+            }
+            .overlay(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Capsule().fill(AppColor.checkRing).frame(width: 22, height: 2)
+                    Capsule().fill(AppColor.lineStrong).frame(width: 15, height: 2)
+                }
+                .padding(5)
+                .frame(maxWidth: .infinity, minHeight: 23, alignment: .topLeading)
+                .background(AppColor.surface, in: .rect(cornerRadius: AppRadius.bookLabel / 2))
+                .padding(EdgeInsets(top: 0, leading: 9, bottom: 5, trailing: 4))
+            }
+            .frame(width: AppSize.bookThumbnail.width, height: AppSize.bookThumbnail.height)
+            .accessibilityHidden(true)
+    }
+}
+
 /// 表紙の色と背表紙。
 private struct BookCoverBase: View {
     let theme: BookThemeColor
     let spineWidth: CGFloat
+    /// 小さな表紙では、角丸も小さくする。
+    var radiusScale: CGFloat = 1
 
     var body: some View {
         let shape = UnevenRoundedRectangle(
-            topLeadingRadius: AppRadius.bookSpine,
-            bottomLeadingRadius: AppRadius.bookSpine,
-            bottomTrailingRadius: AppRadius.bookEdge,
-            topTrailingRadius: AppRadius.bookEdge
+            topLeadingRadius: AppRadius.bookSpine * radiusScale,
+            bottomLeadingRadius: AppRadius.bookSpine * radiusScale,
+            bottomTrailingRadius: AppRadius.bookEdge * radiusScale,
+            topTrailingRadius: AppRadius.bookEdge * radiusScale
         )
         shape
             // 右と下の縁を少し暗くして、厚みを出す。

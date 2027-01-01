@@ -16,6 +16,8 @@ enum AppFont: CaseIterable {
     case sectionTitle
     /// 本の詳細のナビゲーションタイトル
     case bookNavigationTitle
+    /// 本を選ぶシートの、見出しと本の名前
+    case bookRowTitle
     /// 表紙の本のタイトル
     case coverTitle
     /// 本を作る画面の、表紙の見本のタイトル
@@ -56,7 +58,7 @@ enum AppFont: CaseIterable {
 
     var face: Face {
         switch self {
-        case .screenTitle, .chapterTitle, .sheetTitle, .sectionTitle, .bookNavigationTitle, .coverTitle, .coverPreviewTitle, .pageNumber, .chapterTab, .bingoTile, .bingoCardTitle: .klee
+        case .screenTitle, .chapterTitle, .sheetTitle, .sectionTitle, .bookNavigationTitle, .bookRowTitle, .coverTitle, .coverPreviewTitle, .pageNumber, .chapterTab, .bingoTile, .bingoCardTitle: .klee
         case .input, .caption, .coverPeriod: .zenMaru
         case .formSheetTitle, .fieldValue, .button, .itemTitle, .chip, .tag, .bingoCellLarge, .bingoCellMedium, .bingoCellSmall: .zenMaruBold
         }
@@ -70,7 +72,7 @@ enum AppFont: CaseIterable {
         case .sheetTitle, .formSheetTitle: 19
         case .sectionTitle: 18
         case .bookNavigationTitle: 17
-        case .input, .fieldValue: 16
+        case .bookRowTitle, .input, .fieldValue: 16
         case .button, .chapterTab: 15
         case .itemTitle, .pageNumber, .bingoCardTitle: 14
         case .coverTitle, .chip, .bingoCellLarge: 13
@@ -87,7 +89,7 @@ enum AppFont: CaseIterable {
         case .chapterTitle: .title2
         case .sheetTitle, .formSheetTitle, .sectionTitle: .title3
         case .bookNavigationTitle: .headline
-        case .input, .fieldValue: .body
+        case .bookRowTitle, .input, .fieldValue: .body
         case .button, .itemTitle, .pageNumber, .chapterTab, .bingoCardTitle: .subheadline
         case .coverTitle, .chip, .bingoCellLarge: .footnote
         case .caption: .caption

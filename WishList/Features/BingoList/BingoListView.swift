@@ -10,6 +10,12 @@ struct BingoListView: View {
 
     @State private var viewModel: BingoListViewModel
     @State private var opened: OpenedCard?
+    @State private var isCreatingBook = false
+    @State private var isChoosingBook = false
+    /// 選んだ本。シートが閉じてから作成画面を開く。
+    @State private var chosenBook: WishBook?
+    /// 作ったばかりのBingo。作成画面が閉じてから開く。
+    @State private var created: OpenedCard?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isShowingProfile = false
     private let dependencies: AppDependencies
@@ -20,6 +26,7 @@ struct BingoListView: View {
         self.dependencies = dependencies
         _viewModel = State(initialValue: BingoListViewModel(
             bookClient: dependencies.bookClient,
+            categoryClient: dependencies.categoryClient,
             bingoClient: dependencies.bingoClient,
             wishClient: dependencies.wishClient,
             sortPreferenceClient: dependencies.sortPreferenceClient
@@ -80,6 +87,62 @@ struct BingoListView: View {
             .padding(.horizontal, AppSpacing.screenHorizontal)
         }
         .background(AppColor.background)
+        .sheet(isPresented: $isChoosingBook, onDismiss: createInChosenBook) {
+            BingoBookPicker(books: viewModel.creatableBooks, wishCount: viewModel.wishCount(of:)) { chosenBook = $0 }
+        }
+        .fullScreenCover(item: $viewModel.creation, onDismiss: openCreated) { creation in
+            BingoEditorView(
+                viewModel: BingoEditorViewModel(
+                    bookID: creation.book.id,
+                    wishes: creation.wishes,
+                    categories: creation.categories,
+                    bingoClient: dependencies.bingoClient
+                ),
+                theme: creation.book.themeColor
+            ) { cardID in
+                created = OpenedCard(cardID: cardID, bookID: creation.book.id)
+            }
+        }
+        .fullScreenCover(isPresented: $isCreatingBook) {
+            BookCreationView(bookClient: dependencies.bookClient)
+        }
+        .alert(
+            "作成画面を開けませんでした",
+            isPresented: Binding(
+                get: { viewModel.creationErrorMessage != nil },
+                set: { if !$0 { viewModel.creationErrorMessage = nil } }
+            )
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(viewModel.creationErrorMessage ?? "")
+        }
+    }
+
+    private func openCreated() {
+        opened = created
+        created = nil
+    }
+
+    /// 1枚もないときの案内。どの本で作るかを選んで、ここから作れる。
+    @ViewBuilder
+    private var emptyGuide: some View {
+        if viewModel.creatableBooks.isEmpty {
+            BingoEmptyView(message: "Bingoは本の中のWishで作ります\nまず本を作りましょう") {
+                Button("本を作る", systemImage: "plus") { isCreatingBook = true }
+            }
+        } else {
+            BingoEmptyView {
+                // どの本のWishで作るかがわかるよう、1冊だけのときも選んでもらう。
+                Button("Bingoを作成する", systemImage: "plus") { isChoosingBook = true }
+            }
+        }
+    }
+
+    private func createInChosenBook() {
+        guard let book = chosenBook else { return }
+        chosenBook = nil
+        Task { await viewModel.startCreation(in: book) }
     }
 
     @ViewBuilder
@@ -91,15 +154,8 @@ struct BingoListView: View {
         case .failed(let message):
             ErrorRetryView(message: message, retry: viewModel.retry)
         case .loaded where viewModel.items.isEmpty:
-            VStack(spacing: AppSpacing.formInner) {
-                Text("まだBingoがありません")
-                    .font(AppFont.input.font)
-                Text("本を開いて、右の「Bingo」の付箋から作れます")
-                    .font(AppFont.caption.font)
-            }
-            .foregroundStyle(AppColor.textSub)
-            .multilineTextAlignment(.center)
-            .padding(.top, AppSpacing.emptyStateTop)
+            emptyGuide
+                .padding(.top, AppSpacing.section * 2)
         case .loaded:
             LazyVGrid(columns: columns, spacing: AppSpacing.bingoCardRow) {
                 ForEach(viewModel.items) { item in
