@@ -19,7 +19,7 @@
 |---|---|---|
 | 言語 | Swift 6（言語モードも6、決定） / Swift Concurrency | 型安全性、async/await、データ競合の抑制 |
 | UI | SwiftUI | 宣言的UI、独自の本棚・ページ表現 |
-| 最低OS | iOS 17（決定） | SwiftData・Observationの利用。iOS 18以降のAPIは`if #available`で分け、17での代わりの表示を用意する |
+| 最低OS | iOS 18（決定） | 動作を確かめられる一番古い版。iOS 26以降のAPIは`if #available`で分け、18での代わりの表示を用意する |
 | 対応機種 | iPhoneのみ（決定） | iPadは将来候補 |
 | 状態管理 | MVVM / Observation（@Observable） | 画面状態と操作ロジックの分離 |
 | ローカルDB | SwiftData | 個人本の永続化、スキーマ移行 |
@@ -397,7 +397,7 @@ CIではPRごとにビルド・単体テストを実行し、共有フェーズ�
 | 項目 | 推奨案・残課題 |
 |---|---|
 | アーキテクチャ | MVVM（ユーザー決定） + Repository（設計案） |
-| 最低OS | iOS 17で決定。Firebase導入時にSDKの互換性を確認 |
+| 最低OS | iOS 18で決定。Firebase導入時にSDKの互換性を確認 |
 | 個人データ同期 | SwiftDataローカルのみ。iCloud同期は初期対象外 |
 | 個人→共有 | 自動変換しない。明示的なコピー・移行の仕様を決める |
 | 共有オフライン | 初期は限定的な閲覧、重要操作はオンライン必須の案 |
