@@ -155,4 +155,4 @@ docs: 最低iOSの決定をARCHITECTURE.mdに反映
 - 最低iOSは**18**。iOS 26以降のAPIは`if #available`で分け、18での代わりの表示を用意する。
 - **Swift 6**（言語モードも6）。
 - 単体テストは**Swift Testing**（`@Test`、`#expect`）。UIテストはXCTest。
-- **iPhoneのみ**。iPadは対象外。
+- **iPhoneのみ**。iPadは対象外。画面は縦向きに固定する。

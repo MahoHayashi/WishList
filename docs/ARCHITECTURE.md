@@ -19,6 +19,7 @@
 |---|---|---|
 | 言語 | Swift 6（言語モードも6、決定） / Swift Concurrency | 型安全性、async/await、データ競合の抑制 |
 | UI | SwiftUI | 宣言的UI、独自の本棚・ページ表現 |
+| 画面の向き | 縦のみ（決定） | 横向きのデザインがないため |
 | 最低OS | iOS 18（決定） | 動作を確かめられる一番古い版。iOS 26以降のAPIは`if #available`で分け、18での代わりの表示を用意する |
 | 対応機種 | iPhoneのみ（決定） | iPadは将来候補 |
 | 状態管理 | MVVM / Observation（@Observable） | 画面状態と操作ロジックの分離 |
