@@ -263,6 +263,9 @@ final class WishListUITests: XCTestCase {
         app.tabBars.buttons["Bingo"].tap()
         XCTAssertTrue(app.buttons["Bingoを作成する"].waitForExistence(timeout: 5))
         app.buttons["Bingoを作成する"].tap()
+        // 本が1冊でも、どの本で作るかを選ぶこと。
+        XCTAssertTrue(app.buttons["Trip"].waitForExistence(timeout: 5))
+        app.buttons["Trip"].tap()
         XCTAssertTrue(app.buttons["ランダム配置"].waitForExistence(timeout: 5))
         app.buttons["ランダム配置"].tap()
         app.buttons["完了"].tap()

@@ -117,14 +117,11 @@ struct BingoListView: View {
             }
         } else {
             BingoEmptyView {
-                if books.count == 1 {
-                    Button("Bingoを作成する", systemImage: "plus") { create(in: books[0]) }
-                } else {
-                    Menu("Bingoを作成する", systemImage: "plus") {
-                        Section("どの本で作りますか？") {
-                            ForEach(books) { book in
-                                Button(book.title.replacing("\n", with: "")) { create(in: book) }
-                            }
+                // どの本のWishで作るかがわかるよう、1冊だけのときも選んでもらう。
+                Menu("Bingoを作成する", systemImage: "plus") {
+                    Section("どの本で作りますか？") {
+                        ForEach(books) { book in
+                            Button(book.title.replacing("\n", with: "")) { create(in: book) }
                         }
                     }
                 }
