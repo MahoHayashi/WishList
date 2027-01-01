@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// サイズは標準の文字サイズ設定のときの値で、Dynamic Typeに合わせて変わる。
 enum AppFont: CaseIterable {
-    /// 画面名（My WishList、Calendar）
+    /// 画面名（My WishBook、Calendar）
     case screenTitle
     /// 章の見出し（WishList、WishBingo）、Profile
     case chapterTitle

@@ -123,7 +123,7 @@ struct HomeView: View {
         let hasBooks = viewModel.phase == .loaded && !viewModel.personalBooks.isEmpty
         return VStack(spacing: AppSpacing.cardGap) {
             HStack(spacing: AppSpacing.formInner) {
-                Text("My WishList")
+                Text("My WishBook")
                     .font(AppFont.screenTitle.font)
                     .foregroundStyle(AppColor.textStrong)
                     // 右のボタンの大きさは変わらないので、入る大きさまでにする。

@@ -1,12 +1,12 @@
-# WishList（iOSアプリ）
+# WishBook（iOSアプリ）
 
 やりたいこと（Wish）を一冊の本にまとめ、叶えた思い出を残すiPhoneアプリ。SwiftUI・個人開発。
-アプリ名は**WishList**で決定。Xcodeのプロジェクト名、ターゲット名も同じ。
+アプリ名は**WishBook**で決定。Xcodeのプロジェクト名、ターゲット名、Bundle IDは`WishList`のまま変えない。
 
 名前の使い分け
 
-- `WishList`：アプリ全体の名前。本の中の「WishList」の章もこう表示する。
-- `WishBook`：一冊の本を表すデータの型の名前。アプリ名としては使わない。
+- `WishBook`：使う人に見えるアプリの名前。コードでは、一冊の本を表すデータの型の名前。
+- `WishList`：プロジェクトとモジュールの名前。画面では、本の中の「WishList」の章だけに使う。
 - `WishList`という名前の型は作らない（アプリのモジュール名と重なるため）。章の画面は`WishListView`、`WishListViewModel`のように名付ける。
 
 会話・コメント・コミットメッセージは日本語、コード中の名前は英語で書く。

@@ -1,4 +1,4 @@
-# WishList — ARCHITECTURE
+# WishBook — ARCHITECTURE
 
 - バージョン：0.2（MVVM採用版）
 - 参照：`spec.md` v0.2（2026-12-30）
