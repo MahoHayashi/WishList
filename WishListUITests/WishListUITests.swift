@@ -256,6 +256,21 @@ final class WishListUITests: XCTestCase {
         XCTAssertTrue(app.buttons["1行1列、空きマス"].waitForExistence(timeout: 5))
     }
 
+    /// 1枚もないとき、下のタブ「Bingo」から作れて、そのBingoのページが開くこと。
+    @MainActor
+    func testCreateBingoFromTab() throws {
+        let app = launchWithWish()
+        app.tabBars.buttons["Bingo"].tap()
+        XCTAssertTrue(app.buttons["Bingoを作成する"].waitForExistence(timeout: 5))
+        app.buttons["Bingoを作成する"].tap()
+        XCTAssertTrue(app.buttons["ランダム配置"].waitForExistence(timeout: 5))
+        app.buttons["ランダム配置"].tap()
+        app.buttons["完了"].tap()
+        XCTAssertTrue(app.buttons["Bingoを追加"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Trip、まだ0ライン、9マス中0マス達成"].waitForExistence(timeout: 5))
+    }
+
     /// Bingoを足して、めくり、削除し、下のタブの一覧からも開けること。
     @MainActor
     func testBingoPagesAndList() throws {
