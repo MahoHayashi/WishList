@@ -77,8 +77,7 @@ final class BingoListViewModel {
     /// 本棚と同じ本の順。同じ本の中では作った順。共有の本のBingoは含まない。
     var items: [Item] {
         let cardsByBook = Dictionary(grouping: cards ?? [], by: \.bookID)
-        let personalBooks = (books ?? []).filter { $0.type == .personal }
-        return preference.sorted(personalBooks, by: preference.bookOrder).flatMap { book in
+        return creatableBooks.flatMap { book in
             (cardsByBook[book.id] ?? []).enumerated().map { index, card in
                 Item(
                     card: card,
@@ -90,9 +89,9 @@ final class BingoListViewModel {
         }
     }
 
-    /// Bingoを作れる本。
+    /// Bingoを作れる本。本棚と同じ順。
     var creatableBooks: [WishBook] {
-        (books ?? []).filter { $0.type == .personal }
+        preference.sorted((books ?? []).filter { $0.type == .personal }, by: preference.bookOrder)
     }
 
     func wishCount(of book: WishBook) -> Int {

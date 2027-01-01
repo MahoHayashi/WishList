@@ -173,5 +173,6 @@ struct BingoListViewModelTests {
         preferences.update { $0.bookOrder = .title }
         viewModel.reloadPreference()
         #expect(viewModel.items.map(\.book.title) == ["A", "B"])
+        #expect(viewModel.creatableBooks.map(\.title) == ["A", "B"])
     }
 }
