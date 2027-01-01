@@ -24,6 +24,20 @@ final class BingoListViewModel {
         var isComplete: Bool { result.progress.completedCount == result.progress.totalCount }
     }
 
+    /// 新しいBingoを作る画面に渡す内容。
+    struct Creation: Identifiable, Equatable {
+        let book: WishBook
+        let wishes: [Wish]
+        let categories: [Category]
+
+        var id: UUID { book.id }
+    }
+
+    /// 作成画面を開いている間の内容。画面が閉じると`nil`に戻す。
+    var creation: Creation?
+    /// 作成画面を開けなかったときのメッセージ。画面が閉じると`nil`に戻す。
+    var creationErrorMessage: String?
+
     /// 本、Bingo、Wishがすべてそろうまでは`loading`。
     private(set) var phase = Phase.loading
     /// 本を削除できなかったときのメッセージ。画面が閉じると`nil`に戻す。
@@ -36,17 +50,20 @@ final class BingoListViewModel {
     private var wishesByBook: [UUID: [Wish]]?
 
     private let bookClient: BookClient
+    private let categoryClient: CategoryClient
     private let bingoClient: BingoClient
     private let wishClient: WishClient
 
     init(
         bookClient: BookClient,
+        categoryClient: CategoryClient,
         bingoClient: BingoClient,
         wishClient: WishClient
     ) {
         self.bookClient = bookClient
         self.bingoClient = bingoClient
         self.wishClient = wishClient
+        self.categoryClient = categoryClient
     }
 
     /// 本棚と同じ本の順。同じ本の中では作った順。共有の本のBingoは含まない。
@@ -61,6 +78,26 @@ final class BingoListViewModel {
                     number: index + 1
                 )
             }
+        }
+    }
+
+    /// Bingoを作れる本。
+    var creatableBooks: [WishBook] {
+        (books ?? []).filter { $0.type == .personal }
+    }
+
+    /// 本のカテゴリを読んでから、作成画面を開く。
+    func startCreation(in book: WishBook) async {
+        do {
+            for try await categories in categoryClient.observe(book.id) {
+                creation = Creation(book: book, wishes: wishesByBook?[book.id] ?? [], categories: categories)
+                // 作成画面は開いたときの内容を使うため、最初の1回だけ受け取る。
+                return
+            }
+        } catch is CancellationError {
+            // 画面を閉じたときの正常な終了
+        } catch {
+            creationErrorMessage = error.localizedDescription
         }
     }
 

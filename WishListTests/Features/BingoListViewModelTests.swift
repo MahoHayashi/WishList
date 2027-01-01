@@ -4,6 +4,9 @@ import Testing
 
 @MainActor
 struct BingoListViewModelTests {
+    /// カテゴリを読めない本のid。
+    private nonisolated static let unreadableBookID = UUID()
+
     private nonisolated func stream<Value: Sendable>(_ value: Value) -> AsyncThrowingStream<Value, any Error> {
         AsyncThrowingStream { $0.yield(value); $0.finish() }
     }
@@ -19,6 +22,18 @@ struct BingoListViewModelTests {
         BingoListViewModel(
             bookClient: BookClient(
                 observe: { stream(books) }, save: { _ in }, delete: { _ in }
+            ),
+            categoryClient: CategoryClient(
+                observe: { bookID in
+                    AsyncThrowingStream {
+                        if bookID == Self.unreadableBookID {
+                            $0.finish(throwing: DomainError.storage)
+                        } else {
+                            $0.yield((try? WishList.Category.presets(for: bookID)) ?? []) // 終わらない購読
+                        }
+                    }
+                },
+                save: { _ in }, delete: { _ in }
             ),
             bingoClient: BingoClient(
                 observeAll: { stream(cards) }, observe: { _ in stream([]) }, save: { _ in }, delete: { _ in }
@@ -57,6 +72,36 @@ struct BingoListViewModelTests {
         #expect(viewModel.items.isEmpty)
     }
 
+    @Test func 選んだ本のWishとカテゴリで作成画面を開く() async throws {
+        let first = try makeBook("1冊目")
+        let second = try makeBook("2冊目")
+        let shared = try makeBook("共有の本", type: .shared)
+        let samples = [first, second].map { BingoCard.sample(size: .three, bookID: $0.id) }
+        let viewModel = makeViewModel(books: [first, shared, second], cards: [], wishes: samples.flatMap(\.wishes))
+        await viewModel.observe()
+        #expect(viewModel.creatableBooks == [first, second])
+
+        await viewModel.startCreation(in: second)
+        let creation = try #require(viewModel.creation)
+        #expect(creation.book == second)
+        #expect(creation.wishes == samples[1].wishes)
+        #expect(!creation.categories.isEmpty)
+        #expect(creation.categories.allSatisfy { $0.bookID == second.id })
+        #expect(viewModel.creationErrorMessage == nil)
+    }
+
+    @Test func カテゴリを読めないと作成画面を開かずメッセージを出す() async throws {
+        let book = try WishBook(
+            id: Self.unreadableBookID, title: "本", type: .personal, themeColor: .sage, decoration: .plain, period: nil,
+            createdAt: .now, updatedAt: .now
+        )
+        let viewModel = makeViewModel(books: [book], cards: [], wishes: [])
+        await viewModel.observe()
+        await viewModel.startCreation(in: book)
+        #expect(viewModel.creation == nil)
+        #expect(viewModel.creationErrorMessage == DomainError.storage.localizedDescription)
+    }
+
     @Test func FREEを除く全部のマスを達成すると完成になる() async throws {
         let book = try makeBook("本")
         var card = BingoCard(id: UUID(), bookID: book.id, size: .three, prefersFreeCenter: true, createdAt: .now)
@@ -78,6 +123,7 @@ struct BingoListViewModelTests {
         let preview = AppDependencies.preview() // 終わらない購読
         let viewModel = BingoListViewModel(
             bookClient: preview.bookClient,
+            categoryClient: preview.categoryClient,
             bingoClient: BingoClient(
                 observeAll: { AsyncThrowingStream { $0.finish(throwing: DomainError.storage) } },
                 observe: { _ in AsyncThrowingStream { $0.finish() } },
@@ -99,6 +145,7 @@ struct BingoListViewModelTests {
                 observe: preview.bookClient.observe, save: { _ in },
                 delete: { _ in throw DomainError.storage }
             ),
+            categoryClient: preview.categoryClient,
             bingoClient: preview.bingoClient,
             wishClient: preview.wishClient
         )
