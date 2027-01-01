@@ -1,7 +1,7 @@
 # WishList — iOSアプリ企画・機能仕様書
 
 - バージョン：0.2（2026年12月30日 UIモック反映版）
-- アプリ名：WishList（画面上の表記は My WishList / WishBingo など。WishBook はアプリ内の一冊の本を指す）
+- アプリ名：WishBook（Homeの見出しは My WishBook）。アプリ内の一冊の本もWishBookと呼ぶ。Xcodeのプロジェクト名とBundle IDはWishListのまま。「WishList」は、本の中のWishの一覧の章を指す
 - 対象：iPhone / iOS、個人開発
 - 参照：`WishList(1).html` の12画面と埋め込みUIロジック、これまでの企画・仕様検討
 - 本書は実装前の仕様書であり、HTMLモックのサンプルデータや仮の操作を実装済み機能とはみなさない。

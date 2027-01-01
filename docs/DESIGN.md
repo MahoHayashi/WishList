@@ -1,6 +1,6 @@
-# WishList デザイン仕様
+# WishBook デザイン仕様
 
-iPhoneアプリ「WishList」のUIをSwiftUIで実装するための仕様。値はデザインの17画面（390×844pt基準）から取ったもの。CSSの1pxは1ptとして扱う。
+iPhoneアプリ「WishBook」のUIをSwiftUIで実装するための仕様。値はデザインの17画面（390×844pt基準）から取ったもの。CSSの1pxは1ptとして扱う。
 
 ## 0. 使い方
 
@@ -100,7 +100,7 @@ Relationship、Shopping、Otherはデザインにないため、実装時に決�
 
 | 用途 | 書体 | サイズ |
 |---|---|---|
-| 画面名（My WishList、Calendar） | Klee One | 27 |
+| 画面名（My WishBook、Calendar） | Klee One | 27 |
 | 章の見出し（WishList、WishBingo）、Profile | Klee One | 24 |
 | 作成画面・年月を選ぶシートのタイトル | Klee One | 19 |
 | Wish・カテゴリを入力するシートのタイトル | Zen Maru Gothic Bold | 19 |
@@ -209,6 +209,7 @@ SwiftUIの `shadow(radius:)` はCSSのぼかしの約半分にすると近い見
 
 ### Home
 
+- 画面名は「My WishBook」（PNGの「My WishList」は、アプリ名を変える前のもの）。
 - 上から、画面名と操作ボタン、検索欄、本。本はPNGと同じ2列に並べ、増えたら下に続く。個人の本だけの間は「Personal Books」の見出しと冊数を出さない。
 - 「三」の並び替え：作成日順（初期設定）/ 最近開いた順 / タイトル順 / 手動並び替え。Bingoの一覧も同じ本の順にする。
 - 「手動並び替え」を選ぶと、右のつまみをドラッグして順番を決めるシートを開く。選んだ後は、メニューに「順番を変える」が増える。
