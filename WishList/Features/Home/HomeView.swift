@@ -194,7 +194,7 @@ struct HomeView: View {
     }
 }
 
-/// 冊数と、2列に並べた本。増えた本は下に続く。
+/// 2列に並べた本。増えた本は下に続く。
 private struct Bookshelf: View {
     let books: [WishBook]
     let progress: (WishBook) -> WishProgress
@@ -208,28 +208,21 @@ private struct Bookshelf: View {
     ]
 
     var body: some View {
-        VStack(spacing: AppSpacing.cardGap) {
-            Text(books.count == 1 ? "1 book" : "\(books.count) books")
-                .font(AppFont.caption.font)
-                .foregroundStyle(AppColor.textSub)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-
-            LazyVGrid(columns: columns, alignment: .leading, spacing: AppSpacing.section) {
-                ForEach(books) { book in
-                    Button {
-                        open(book)
-                    } label: {
-                        BookCoverView(
-                            title: book.title,
-                            theme: book.themeColor,
-                            decoration: book.decoration,
-                            period: book.period,
-                            progress: progress(book)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("本を開く")
+        LazyVGrid(columns: columns, alignment: .leading, spacing: AppSpacing.section) {
+            ForEach(books) { book in
+                Button {
+                    open(book)
+                } label: {
+                    BookCoverView(
+                        title: book.title,
+                        theme: book.themeColor,
+                        decoration: book.decoration,
+                        period: book.period,
+                        progress: progress(book)
+                    )
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint("本を開く")
             }
         }
         .padding(.horizontal, AppSpacing.screenHorizontal)

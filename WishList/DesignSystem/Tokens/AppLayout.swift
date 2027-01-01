@@ -84,7 +84,7 @@ enum AppSize {
     static let bingoLineCountHeight: CGFloat = 30
     /// 本を選ぶシートに並べる表紙と、シートの高さ
     static let bookThumbnail = CGSize(width: 50, height: 64)
-    static let bookPickerHeight: CGFloat = 534
+    static let bookPickerHeight: CGFloat = 502
     /// 未作成の画面に置くBingoの絵
     static let bingoIllustration: CGFloat = 206
     /// ナビゲーションの「完了」「保存」の幅
