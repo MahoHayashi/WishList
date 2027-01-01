@@ -84,20 +84,15 @@ enum AppSize {
     static let bingoLineCountHeight: CGFloat = 30
     /// 本を選ぶシートに並べる表紙と、シートの高さ
     static let bookThumbnail = CGSize(width: 50, height: 64)
-    static let bookPickerHeight: CGFloat = 534
+    static let bookPickerHeight: CGFloat = 502
     /// 未作成の画面に置くBingoの絵
     static let bingoIllustration: CGFloat = 206
     /// ナビゲーションの「完了」「保存」の幅
     static let primaryButtonMinWidth: CGFloat = 64
 
-    /// 本棚の本の幅。2冊が画面に収まり、3冊目の端が少し見える大きさにする。
-    static func shelfBookWidth(in shelfWidth: CGFloat) -> CGFloat {
-        let nextBookPeek: CGFloat = 16
-        // 横向きなど幅が広いときに、本が大きくなりすぎないようにする。
-        let maximum: CGFloat = 190
-        let width = (shelfWidth - AppSpacing.screenHorizontal - AppSpacing.shelfBook * 2 - nextBookPeek) / 2
-        return min(max(width, 0), maximum)
-    }
+    /// 本棚の本の幅。iPhoneを縦に持つと2列になる。横向きでは、本が大きくなりすぎないよう列を増やす
+    static let shelfBookMinWidth: CGFloat = 130
+    static let shelfBookMaxWidth: CGFloat = 200
 }
 
 /// 角丸。ボタン、チップ、タブバーは`Capsule`を使う。

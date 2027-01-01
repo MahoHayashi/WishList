@@ -11,22 +11,15 @@ struct BingoBookPicker: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: AppSpacing.formInner) {
-                Text("Personal Books")
-                    .font(AppFont.bookRowTitle.font)
-                    .foregroundStyle(AppColor.textStrong)
-                    .padding(.leading, 4)
-                    .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    ForEach(books) { book in
-                        if book.id != books.first?.id { AppColor.line.frame(height: 1) }
-                        row(book)
-                    }
+            VStack(spacing: 0) {
+                ForEach(books) { book in
+                    if book.id != books.first?.id { AppColor.line.frame(height: 1) }
+                    row(book)
                 }
-                .background(AppColor.surface, in: .rect(cornerRadius: AppRadius.card))
-                .clipShape(.rect(cornerRadius: AppRadius.card))
-                .overlay { RoundedRectangle(cornerRadius: AppRadius.card).strokeBorder(AppColor.line) }
             }
+            .background(AppColor.surface, in: .rect(cornerRadius: AppRadius.card))
+            .clipShape(.rect(cornerRadius: AppRadius.card))
+            .overlay { RoundedRectangle(cornerRadius: AppRadius.card).strokeBorder(AppColor.line) }
             .padding(.horizontal, AppSpacing.screenHorizontal)
             .padding(.top, AppSpacing.cardPadding)
             .padding(.bottom, AppSpacing.section)

@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var searchViewModel: HomeSearchViewModel
     @State private var isShowingProfile = false
     @State private var isReordering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let dependencies: AppDependencies
     private let profileViewModel: ProfileViewModel
 
@@ -63,9 +64,23 @@ struct HomeView: View {
         }
     }
 
+    /// 作った本が本棚に並ぶまでは`nil`。
+    private var bookToReveal: UUID? {
+        viewModel.personalBooks.contains { $0.id == createdBookID } ? createdBookID : nil
+    }
+
     private var shelf: some View {
+        ScrollViewReader { proxy in
+            shelfScroll
+                .onChange(of: bookToReveal, initial: true) { _, id in
+                    guard let id else { return }
+                    withAnimation(reduceMotion ? nil : .easeOut) { proxy.scrollTo(id, anchor: .center) }
+                }
+        }
+    }
+
+    private var shelfScroll: some View {
         ScrollView {
-            // 本棚は画面の端まで広げるため、左右の余白は中身ごとに付ける。
             Group {
                 if searchViewModel.isSearching, viewModel.phase == .loaded {
                     HomeSearchResults(viewModel: searchViewModel, books: viewModel.personalBooks, dependencies: dependencies)
@@ -167,10 +182,8 @@ struct HomeView: View {
             .padding(.horizontal, AppSpacing.screenHorizontal)
             .padding(.top, AppSpacing.emptyStateTop)
         case .loaded:
-            BookshelfSection(
-                title: "Personal Books",
+            Bookshelf(
                 books: viewModel.personalBooks,
-                createdBookID: createdBookID,
                 progress: viewModel.progress(of:),
                 open: {
                     viewModel.markOpened(bookID: $0.id)
@@ -181,87 +194,38 @@ struct HomeView: View {
     }
 }
 
-/// 見出しと冊数の付いた、本の並び。
-private struct BookshelfSection: View {
-    let title: String
+/// 2列に並べた本。増えた本は下に続く。
+private struct Bookshelf: View {
     let books: [WishBook]
-    let createdBookID: UUID?
     let progress: (WishBook) -> WishProgress
     let open: (WishBook) -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// 作った本が本棚に並ぶまでは`nil`。
-    private var bookToReveal: UUID? {
-        books.contains { $0.id == createdBookID } ? createdBookID : nil
-    }
+    private let columns = [
+        GridItem(
+            .adaptive(minimum: AppSize.shelfBookMinWidth, maximum: AppSize.shelfBookMaxWidth),
+            spacing: AppSpacing.shelfBook, alignment: .top
+        )
+    ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.cardGap) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    heading
-                    Spacer()
-                    count
+        LazyVGrid(columns: columns, alignment: .leading, spacing: AppSpacing.section) {
+            ForEach(books) { book in
+                Button {
+                    open(book)
+                } label: {
+                    BookCoverView(
+                        title: book.title,
+                        theme: book.themeColor,
+                        decoration: book.decoration,
+                        period: book.period,
+                        progress: progress(book)
+                    )
                 }
-                VStack(alignment: .leading) {
-                    heading
-                    count
-                }
-            }
-            .padding(.horizontal, AppSpacing.screenHorizontal)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: AppSpacing.shelfBook) {
-                        ForEach(books) { book in
-                            Button {
-                                open(book)
-                            } label: {
-                                BookCoverView(
-                                    title: book.title,
-                                    theme: book.themeColor,
-                                    decoration: book.decoration,
-                                    period: book.period,
-                                    progress: progress(book)
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("本を開く")
-                            .containerRelativeFrame(.horizontal) { width, _ in
-                                AppSize.shelfBookWidth(in: width)
-                            }
-                        }
-                    }
-                    .padding(.horizontal, AppSpacing.screenHorizontal)
-                }
-                .scrollIndicators(.hidden)
-                // 2冊までは画面に収まるので、横に動かないようにする。
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                // 本の影が切れないようにする。
-                .scrollClipDisabled()
-                .onChange(of: bookToReveal, initial: true) { _, id in
-                    guard let id else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut) {
-                        proxy.scrollTo(id, anchor: .center)
-                    }
-                }
+                .buttonStyle(.plain)
+                .accessibilityHint("本を開く")
             }
         }
-    }
-
-    private var heading: some View {
-        Text(title)
-            .font(AppFont.sectionTitle.font)
-            .foregroundStyle(AppColor.text)
-    }
-
-    private var count: some View {
-        Text(books.count == 1 ? "1 book" : "\(books.count) books")
-            .font(AppFont.caption.font)
-            .foregroundStyle(AppColor.textSub)
+        .padding(.horizontal, AppSpacing.screenHorizontal)
     }
 }
 
@@ -282,6 +246,10 @@ private struct HomePreview: View {
 #Preview("2冊のとき") {
     let books = Array(WishBook.samples.prefix(2))
     HomePreview(dependencies: .preview(books: books, wishes: Wish.samples(for: books)))
+}
+
+#Preview("本が多いとき") {
+    HomePreview(dependencies: .preview(books: (0..<3).flatMap { _ in WishBook.samples }))
 }
 
 #Preview("0冊のとき") {
