@@ -18,7 +18,7 @@
 | `docs/spec.md` | 何を作るか | 機能を作る・変えるとき |
 | `docs/ARCHITECTURE.md` | どう作るか | コードを書くとき |
 | `docs/DESIGN.md` | どう見せるか | UIを作るとき |
-| `docs/screens/WishList-png/` | 16画面の完成形 | UIを作るとき、該当画面を必ず見る |
+| `docs/screens/WishList-png/` | 17画面の完成形 | UIを作るとき、該当画面を必ず見る |
 
 全部を毎回読まず、作業に関係する章だけ読む。
 `docs/screens/WishList.html` は1.5MBのひとまとめのファイルなので、丸ごと読み込まない。寸法や色は`DESIGN.md`で確認する。
