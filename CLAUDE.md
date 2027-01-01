@@ -152,7 +152,7 @@ docs: 最低iOSの決定をARCHITECTURE.mdに反映
 
 ## 動作環境（決定）
 
-- 最低iOSは**17**。iOS 18以降のAPIは`if #available`で分け、17での代わりの表示を用意する。
+- 最低iOSは**18**。iOS 26以降のAPIは`if #available`で分け、18での代わりの表示を用意する。
 - **Swift 6**（言語モードも6）。
 - 単体テストは**Swift Testing**（`@Test`、`#expect`）。UIテストはXCTest。
 - **iPhoneのみ**。iPadは対象外。
