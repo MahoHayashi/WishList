@@ -316,7 +316,7 @@ spec.mdのカラーパレットをColor AssetsとDesign Tokensに定義する。
 | コンポーネント | 実装案 |
 |---|---|
 | BookCoverView | ZStack、背表紙、装飾、進捗 |
-| BookshelfView | 横スクロール、LazyHStack、セクション |
+| BookshelfView | 2列のLazyVGrid、縦スクロール |
 | MainTabView | 標準のTabView。iOS 26以降は浮いたカプセルになる。独自のタブバーは作らない |
 | BookPageView | 方眼紙をCanvas等で描画、内容は通常のView |
 | ChapterTabs | WishList/Bingoの付箋、選択状態を明示 |
