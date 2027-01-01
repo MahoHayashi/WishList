@@ -46,3 +46,10 @@ nonisolated extension ProfileClient {
         return ProfileClient(load: { stored.load() ?? UserProfile() }, save: { stored.save($0) })
     }
 }
+
+nonisolated extension ReminderSettingsClient {
+    static func local(suiteName: String? = nil) -> ReminderSettingsClient {
+        let stored = JSONPreference<ReminderSettings>(key: "reminderSettings", suiteName: suiteName)
+        return ReminderSettingsClient(load: { stored.load() ?? ReminderSettings() }, save: { stored.save($0) })
+    }
+}

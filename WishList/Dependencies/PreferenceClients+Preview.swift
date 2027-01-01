@@ -22,4 +22,26 @@ nonisolated extension ProfileClient {
         )
     }
 }
+
+nonisolated extension ReminderSettingsClient {
+    static func inMemory(_ settings: ReminderSettings = ReminderSettings()) -> ReminderSettingsClient {
+        let stored = OSAllocatedUnfairLock(initialState: settings)
+        return ReminderSettingsClient(
+            load: { stored.withLock { $0 } },
+            save: { settings in stored.withLock { $0 = settings } }
+        )
+    }
+}
+
+nonisolated extension ReminderClient {
+    /// 予約はせず、許可の状態だけを返す。確認の画面も出さない。
+    static func preview(_ permission: ReminderPermission = .allowed) -> ReminderClient {
+        ReminderClient(
+            permission: { permission },
+            requestPermission: { .allowed },
+            schedule: { _ in },
+            openedDates: { AsyncStream { _ in } }
+        )
+    }
+}
 #endif

@@ -12,6 +12,8 @@ nonisolated struct AppDependencies: Sendable {
     let calendarFilterClient: CalendarFilterClient
     let sortPreferenceClient: SortPreferenceClient
     let profileClient: ProfileClient
+    let reminderClient: ReminderClient
+    let reminderSettingsClient: ReminderSettingsClient
 
     /// 本番用。データベースを開くのに時間がかかることがあるため、メインの外で行う。
     @concurrent
@@ -29,7 +31,9 @@ nonisolated struct AppDependencies: Sendable {
                 photoStore: photoStore,
                 calendarFilterClient: calendarFilterClient,
                 sortPreferenceClient: sortPreferenceClient,
-                profileClient: profileClient
+                profileClient: profileClient,
+                reminderClient: reminderClient,
+                reminderSettingsClient: reminderSettingsClient
             )
         } catch {
             Logger(subsystem: "app.hayashi.mapoko.WishList", category: "AppDependencies")
@@ -70,6 +74,21 @@ nonisolated struct AppDependencies: Sendable {
         return .local()
     }
 
+    private static var reminderClient: ReminderClient {
+        #if DEBUG
+        // UIテストの途中で、iPhoneの確認が出ないようにする。
+        if case .inMemory = storeLocation { return .preview() }
+        #endif
+        return .local()
+    }
+
+    private static var reminderSettingsClient: ReminderSettingsClient {
+        #if DEBUG
+        if case .inMemory = storeLocation { return .inMemory() }
+        #endif
+        return .local()
+    }
+
     private static var storeLocation: LocalStore.Location {
         #if DEBUG
         // UIテストが、端末に残っている本に左右されないようにする。
@@ -85,7 +104,9 @@ nonisolated extension AppDependencies {
         photoStore: PhotoStore,
         calendarFilterClient: CalendarFilterClient,
         sortPreferenceClient: SortPreferenceClient,
-        profileClient: ProfileClient
+        profileClient: ProfileClient,
+        reminderClient: ReminderClient,
+        reminderSettingsClient: ReminderSettingsClient
     ) {
         self.init(
             bookClient: .local(repository, photoStore: photoStore),
@@ -96,7 +117,9 @@ nonisolated extension AppDependencies {
             photoClient: .local(photoStore),
             calendarFilterClient: calendarFilterClient,
             sortPreferenceClient: sortPreferenceClient,
-            profileClient: profileClient
+            profileClient: profileClient,
+            reminderClient: reminderClient,
+            reminderSettingsClient: reminderSettingsClient
         )
     }
 }
