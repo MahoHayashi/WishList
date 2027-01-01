@@ -11,6 +11,9 @@ struct BingoListView: View {
     @State private var viewModel: BingoListViewModel
     @State private var opened: OpenedCard?
     @State private var isCreatingBook = false
+    @State private var isChoosingBook = false
+    /// 選んだ本。シートが閉じてから作成画面を開く。
+    @State private var chosenBook: WishBook?
     /// 作ったばかりのBingo。作成画面が閉じてから開く。
     @State private var created: OpenedCard?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -73,6 +76,9 @@ struct BingoListView: View {
                 .padding(.horizontal, AppSpacing.screenHorizontal)
         }
         .background(AppColor.background)
+        .sheet(isPresented: $isChoosingBook, onDismiss: createInChosenBook) {
+            BingoBookPicker(books: viewModel.creatableBooks, wishCount: viewModel.wishCount(of:)) { chosenBook = $0 }
+        }
         .fullScreenCover(item: $viewModel.creation, onDismiss: openCreated) { creation in
             BingoEditorView(
                 viewModel: BingoEditorViewModel(
@@ -110,26 +116,21 @@ struct BingoListView: View {
     /// 1枚もないときの案内。どの本で作るかを選んで、ここから作れる。
     @ViewBuilder
     private var emptyGuide: some View {
-        let books = viewModel.creatableBooks
-        if books.isEmpty {
+        if viewModel.creatableBooks.isEmpty {
             BingoEmptyView(message: "Bingoは本の中のWishで作ります\nまず本を作りましょう") {
                 Button("本を作る", systemImage: "plus") { isCreatingBook = true }
             }
         } else {
             BingoEmptyView {
                 // どの本のWishで作るかがわかるよう、1冊だけのときも選んでもらう。
-                Menu("Bingoを作成する", systemImage: "plus") {
-                    Section("どの本で作りますか？") {
-                        ForEach(books) { book in
-                            Button(book.title.replacing("\n", with: "")) { create(in: book) }
-                        }
-                    }
-                }
+                Button("Bingoを作成する", systemImage: "plus") { isChoosingBook = true }
             }
         }
     }
 
-    private func create(in book: WishBook) {
+    private func createInChosenBook() {
+        guard let book = chosenBook else { return }
+        chosenBook = nil
         Task { await viewModel.startCreation(in: book) }
     }
 

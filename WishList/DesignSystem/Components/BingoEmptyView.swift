@@ -5,7 +5,7 @@ struct BingoEmptyView<Action: View>: View {
     private let message: String
     private let action: Action
 
-    /// - Parameter action: 案内の下に置くボタンかメニュー。
+    /// - Parameter action: 案内の下に置くボタン。
     init(
         message: String = "WishListの項目を組み合わせて\nあなただけのBingoを作成しましょう",
         @ViewBuilder action: () -> Action
@@ -28,7 +28,6 @@ struct BingoEmptyView<Action: View>: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             action
-                .menuStyle(.button)
                 .buttonStyle(.primary)
         }
         .frame(maxWidth: .infinity)

@@ -86,6 +86,10 @@ final class BingoListViewModel {
         (books ?? []).filter { $0.type == .personal }
     }
 
+    func wishCount(of book: WishBook) -> Int {
+        wishesByBook?[book.id]?.count ?? 0
+    }
+
     /// 本のカテゴリを読んでから、作成画面を開く。
     func startCreation(in book: WishBook) async {
         do {

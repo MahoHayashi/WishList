@@ -83,6 +83,8 @@ struct BingoListViewModelTests {
         let viewModel = makeViewModel(books: [first, shared, second], cards: [], wishes: samples.flatMap(\.wishes))
         await viewModel.observe()
         #expect(viewModel.creatableBooks == [first, second])
+        #expect(viewModel.wishCount(of: second) == samples[1].wishes.count)
+        #expect(viewModel.wishCount(of: shared) == 0)
 
         await viewModel.startCreation(in: second)
         let creation = try #require(viewModel.creation)
