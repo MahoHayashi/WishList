@@ -193,6 +193,16 @@ struct CalendarViewModelTests {
         #expect(viewModel.selectedDate == date)
         #expect(viewModel.month == date.yearMonth)
         #expect(viewModel.filter == CalendarFilter(hiddenKinds: [.completed]))
+
+        // 押された通知の日を開くときは、知らせたWishが隠れる絞り込みだけを外す。
+        viewModel.select(bookID: book.id)
+        viewModel.setVisible(false, kind: .due)
+        viewModel.setVisible(false, kind: .planned)
+        let notified = try #require(LocalDate(string: "2027-04-01"))
+        viewModel.showNotified(notified)
+        #expect(viewModel.selectedDate == notified)
+        #expect(viewModel.month == notified.yearMonth)
+        #expect(viewModel.filter == CalendarFilter(hiddenKinds: [.completed]))
     }
 }
 

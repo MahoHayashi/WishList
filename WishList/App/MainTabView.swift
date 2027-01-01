@@ -11,6 +11,9 @@ struct MainTabView: View {
     let dependencies: AppDependencies
 
     @State private var selection = Tab.home
+    /// 押された通知の日付。カレンダーが開いたら`nil`に戻す。
+    @State private var notifiedDate: LocalDate?
+    @Environment(\.scenePhase) private var scenePhase
     /// どのタブのアバターにも、変更がすぐに反映されるように1つだけ作る。
     @State private var profileViewModel: ProfileViewModel
 
@@ -28,12 +31,24 @@ struct MainTabView: View {
             BingoListView(dependencies: dependencies, profileViewModel: profileViewModel)
                 .tabItem { Label("Bingo", systemImage: "square.grid.3x3") }
                 .tag(Tab.bingo)
-            CalendarView(dependencies: dependencies, profileViewModel: profileViewModel)
+            CalendarView(
+                dependencies: dependencies, profileViewModel: profileViewModel, notifiedDate: $notifiedDate
+            )
                 .tabItem { Label("Calendar", systemImage: "calendar") }
                 .tag(Tab.calendar)
         }
         .tint(AppColor.accentText)
         .task(id: profileViewModel.profile.photo) { await profileViewModel.loadPhoto() }
+        .task { await profileViewModel.reminders.observe() }
+        .task {
+            for await date in dependencies.reminderClient.openedDates() {
+                notifiedDate = date
+                selection = .calendar
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await profileViewModel.reminders.refresh() } }
+        }
     }
 }
 
