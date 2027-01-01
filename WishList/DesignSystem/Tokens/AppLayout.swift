@@ -90,7 +90,7 @@ enum AppSize {
     /// ナビゲーションの「完了」「保存」の幅
     static let primaryButtonMinWidth: CGFloat = 64
 
-    /// 本棚の本の幅。iPhoneを縦に持つと2列になる。横向きでは、本が大きくなりすぎないよう列を増やす
+    /// 本棚の本の幅。iPhoneを縦に持つと2列になる。画面の幅がもっと広いときは、本が大きくなりすぎないよう列を増やす
     static let shelfBookMinWidth: CGFloat = 130
     static let shelfBookMaxWidth: CGFloat = 200
 }
