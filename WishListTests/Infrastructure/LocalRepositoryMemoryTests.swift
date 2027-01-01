@@ -12,7 +12,9 @@ struct LocalRepositoryMemoryTests {
         AppDependencies(
             repository: await .make(container: try LocalStore.makeContainer(at: location)),
             photoStore: photoStore,
-            calendarFilterClient: .preview
+            calendarFilterClient: .preview,
+            sortPreferenceClient: .inMemory(),
+            profileClient: .inMemory()
         )
     }
 

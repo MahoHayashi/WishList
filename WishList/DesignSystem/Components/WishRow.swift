@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// Wishの一覧の1行。左の丸で達成を切り替え、それより右で編集か思い出を開く。
+///
+/// `toggleCompletion`を渡さないと、丸は印だけになり、行のどこを押しても開く。
 struct WishRow: View {
     let wish: Wish
     /// `nil`はカテゴリ未選択。
     let category: Category?
     /// 達成済みのWishの代表の写真。`nil`のときは花のスタンプを出す。
     var photo: CGImage?
-    let toggleCompletion: () -> Void
+    var toggleCompletion: (() -> Void)?
     let open: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -18,9 +20,10 @@ struct WishRow: View {
             checkmark
                 .frame(width: 48)
                 .frame(maxHeight: .infinity)
-                .onTap(toggleCompletion)
+                .onTap(toggleCompletion ?? open)
                 .accessibilityLabel("\(wish.title)の達成")
                 .accessibilityValue(wish.isCompleted ? "達成済み" : "未達成")
+                .accessibilityHidden(toggleCompletion == nil)
             detail
                 .frame(maxHeight: .infinity)
                 .onTap(open)

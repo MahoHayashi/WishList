@@ -23,24 +23,46 @@ struct CircleIconLabel: View {
     let systemImage: String
 
     var body: some View {
+        NavigationIcon(systemImage: systemImage)
+            .modifier(GlassBackground(shape: .circle))
+    }
+}
+
+/// 地の色のないアイコン。`IconButtonGroup`の中に並べる。
+struct NavigationIcon: View {
+    let systemImage: String
+
+    var body: some View {
         Image(systemName: systemImage)
             .font(.system(size: 17, weight: .regular))
             .foregroundStyle(AppColor.textStrong)
             .frame(width: AppSize.minimumTapTarget, height: AppSize.minimumTapTarget)
             .contentShape(.circle)
-            .modifier(CircleGlassBackground())
     }
 }
 
-private struct CircleGlassBackground: ViewModifier {
+/// いくつかのアイコンのボタンを、1つのカプセルにまとめたもの。
+struct IconButtonGroup<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 0) { content }
+            .buttonStyle(.plain)
+            .modifier(GlassBackground(shape: .capsule))
+    }
+}
+
+private struct GlassBackground<S: InsettableShape>: ViewModifier {
+    let shape: S
+
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             // 縁と影はガラスに含まれるので付けない。
-            content.glassEffect(.regular.interactive(), in: .circle)
+            content.glassEffect(.regular.interactive(), in: shape)
         } else {
             content
-                .background(AppColor.surface, in: .circle)
-                .overlay { Circle().strokeBorder(AppColor.line) }
+                .background(AppColor.surface, in: shape)
+                .overlay { shape.strokeBorder(AppColor.line) }
                 .appShadow(.navigationButton)
         }
     }

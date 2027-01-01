@@ -53,6 +53,8 @@ enum AppSize {
     static let wishRowHeight: CGFloat = 70
     /// Wishの行に出す代表の写真
     static let wishRowPhoto: CGFloat = 44
+    /// プロフィールの画面のアバター
+    static let profileAvatar: CGFloat = 88
     /// カレンダーの1日のマス
     static let calendarCellHeight: CGFloat = 46
     /// 編集のシートに並べる写真

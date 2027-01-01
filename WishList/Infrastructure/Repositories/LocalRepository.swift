@@ -109,6 +109,22 @@ actor LocalRepository {
         notify(.wishes)
     }
 
+    /// 渡したidの順に番号を振り直す。渡していないWishは、今の順のまま最後に並べる。
+    func reorderWishes(bookID: UUID, ids: [UUID]) throws(DomainError) {
+        let positions = Dictionary(ids.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        try write {
+            let records = try fetch(FetchDescriptor<WishRecord>(
+                predicate: #Predicate { $0.bookID == bookID },
+                sortBy: [SortDescriptor(\.sortIndex), SortDescriptor(\.createdAt)]
+            ))
+            let reordered = records.enumerated().sorted {
+                (positions[$0.element.id] ?? .max, $0.offset) < (positions[$1.element.id] ?? .max, $1.offset)
+            }
+            for (index, record) in reordered.map(\.element).enumerated() { record.sortIndex = index }
+        }
+        notify(.wishes)
+    }
+
     /// 思い出も一緒に削除し、Bingoのマスは空ける。使わなくなった写真を返す。
     func deleteWish(id: UUID) throws(DomainError) -> [WishPhoto] {
         var removed: [WishPhoto] = []
@@ -205,12 +221,11 @@ actor LocalRepository {
 
     // MARK: - カテゴリ
 
-    nonisolated func observeCategories(bookID: UUID) -> AsyncThrowingStream<[Category], any Error> {
+    /// `bookID`が`nil`のときは、すべての本のカテゴリを流す。
+    nonisolated func observeCategories(bookID: UUID?) -> AsyncThrowingStream<[Category], any Error> {
         observe(.categories) { repository in
-            let descriptor = FetchDescriptor<CategoryRecord>(
-                predicate: #Predicate { $0.bookID == bookID },
-                sortBy: [SortDescriptor(\.sortIndex)]
-            )
+            var descriptor = FetchDescriptor<CategoryRecord>(sortBy: [SortDescriptor(\.sortIndex)])
+            if let bookID { descriptor.predicate = #Predicate { $0.bookID == bookID } }
             return try repository.fetch(descriptor).map { try $0.makeCategory() }
         }
     }
@@ -380,6 +395,7 @@ nonisolated extension WishClient {
             observeAll: { repository.observeWishes(bookID: nil) },
             observe: { repository.observeWishes(bookID: $0) },
             save: { try await repository.save($0) },
+            reorder: { try await repository.reorderWishes(bookID: $0, ids: $1) },
             delete: { await photoStore.remove(try await repository.deleteWish(id: $0)) }
         )
     }
@@ -398,6 +414,7 @@ nonisolated extension MemoryClient {
 nonisolated extension CategoryClient {
     static func local(_ repository: LocalRepository) -> CategoryClient {
         CategoryClient(
+            observeAll: { repository.observeCategories(bookID: nil) },
             observe: { repository.observeCategories(bookID: $0) },
             save: { try await repository.save($0) },
             delete: { try await repository.deleteCategory(id: $0) }

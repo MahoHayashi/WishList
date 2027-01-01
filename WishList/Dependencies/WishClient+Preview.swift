@@ -12,6 +12,7 @@ nonisolated extension WishClient {
                 AsyncThrowingStream { $0.yield(wishes.filter { $0.bookID == bookID }) }
             },
             save: { _ in },
+            reorder: { _, _ in },
             delete: { _ in }
         )
     }
@@ -21,6 +22,7 @@ nonisolated extension CategoryClient {
     /// 渡したカテゴリを1回だけ流す。保存と削除はしない。
     static func preview(_ categories: [Category]) -> CategoryClient {
         CategoryClient(
+            observeAll: { AsyncThrowingStream { $0.yield(categories) } },
             observe: { bookID in
                 AsyncThrowingStream { $0.yield(categories.filter { $0.bookID == bookID }) }
             },

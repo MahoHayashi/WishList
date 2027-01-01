@@ -17,9 +17,9 @@ struct BingoViewModelTests {
                 observeAll: { stream([]) }, observe: { _ in stream([sample.card]) }, save: { _ in }, delete: { _ in }
             ),
             wishClient: WishClient(
-                observeAll: { stream([]) }, observe: { _ in stream(sample.wishes) }, save: { _ in }, delete: { _ in }
+                observeAll: { stream([]) }, observe: { _ in stream(sample.wishes) }, save: { _ in }, reorder: { _, _ in }, delete: { _ in }
             ),
-            categoryClient: CategoryClient(observe: { _ in stream([]) }, save: { _ in }, delete: { _ in })
+            categoryClient: CategoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([]) }, save: { _ in }, delete: { _ in })
         )
         #expect(viewModel.phase == .loading)
         await viewModel.observe()
@@ -58,7 +58,9 @@ struct BingoViewModelTests {
         let dependencies = AppDependencies(
             repository: await .make(container: try LocalStore.makeContainer(at: .inMemory)),
             photoStore: PhotoStore(folder: .temporaryDirectory),
-            calendarFilterClient: .preview
+            calendarFilterClient: .preview,
+            sortPreferenceClient: .inMemory(),
+            profileClient: .inMemory()
         )
         let book = try WishBook(
             id: UUID(), title: "本", type: .personal, themeColor: .sage, decoration: .plain, period: nil,
@@ -185,9 +187,9 @@ struct BingoViewModelTests {
                 observeAll: { stream([]) }, observe: { _ in stream([saved]) }, save: { _ in }, delete: { _ in }
             ),
             wishClient: WishClient(
-                observeAll: { stream([]) }, observe: { _ in stream(wishes) }, save: { _ in }, delete: { _ in }
+                observeAll: { stream([]) }, observe: { _ in stream(wishes) }, save: { _ in }, reorder: { _, _ in }, delete: { _ in }
             ),
-            categoryClient: CategoryClient(observe: { _ in stream([]) }, save: { _ in }, delete: { _ in })
+            categoryClient: CategoryClient(observeAll: { AsyncThrowingStream { $0.finish() } }, observe: { _ in stream([]) }, save: { _ in }, delete: { _ in })
         )
         await viewModel.observe()
         return (viewModel, card, wishes)

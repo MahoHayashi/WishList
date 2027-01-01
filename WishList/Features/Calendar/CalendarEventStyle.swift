@@ -30,8 +30,3 @@ extension CalendarEvent.Kind {
         }
     }
 }
-
-extension WishBook {
-    /// 表紙で折り返すために入れた改行を除いたタイトル。1行で出すときに使う。
-    var singleLineTitle: String { title.replacing("\n", with: "") }
-}

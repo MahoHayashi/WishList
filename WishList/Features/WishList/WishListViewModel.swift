@@ -17,6 +17,7 @@ final class WishListViewModel {
     private(set) var categories: [Category] = []
     /// 絞り込んでいるカテゴリ。`nil`は「すべて」。
     private(set) var selectedCategoryID: UUID?
+    private(set) var sortOrder: WishSortOrder
     /// 値を変えると、画面が購読をやり直す。
     private(set) var attempt = 0
     /// 達成の切り替えに失敗したときのメッセージ。画面が閉じると`nil`に戻す。
@@ -42,6 +43,7 @@ final class WishListViewModel {
     private let categoryClient: CategoryClient
     private let memoryClient: MemoryClient
     private let photoClient: PhotoClient
+    private let sortPreferenceClient: SortPreferenceClient
     private let timeZone: TimeZone
     private let now: () -> Date
     /// 達成を保存している途中のWish。
@@ -54,6 +56,7 @@ final class WishListViewModel {
         categoryClient: CategoryClient,
         memoryClient: MemoryClient,
         photoClient: PhotoClient,
+        sortPreferenceClient: SortPreferenceClient,
         timeZone: TimeZone = .current,
         now: @escaping () -> Date = { .now }
     ) {
@@ -64,6 +67,8 @@ final class WishListViewModel {
         self.categoryClient = categoryClient
         self.memoryClient = memoryClient
         self.photoClient = photoClient
+        self.sortPreferenceClient = sortPreferenceClient
+        sortOrder = sortPreferenceClient.load().wishOrders[bookID] ?? .created
     }
 
     // MARK: - 表示する内容
@@ -71,9 +76,12 @@ final class WishListViewModel {
     /// 絞り込みに関係なく、本全体の進捗。
     var progress: WishProgress { WishProgress(wishes: wishes ?? []) }
 
-    /// 絞り込んだWishを、1ページ分ずつに分けたもの。Wishがないときも、空の1ページがある。
+    /// 絞り込んで並べ替えたWishを、1ページ分ずつに分けたもの。Wishがないときも、空の1ページがある。
     var pages: [[Wish]] {
-        let filtered = (wishes ?? []).filter { selectedCategoryID == nil || $0.categoryID == selectedCategoryID }
+        let filtered = sortOrder.sorted(
+            (wishes ?? []).filter { selectedCategoryID == nil || $0.categoryID == selectedCategoryID },
+            categories: categories
+        )
         guard !filtered.isEmpty else { return [[]] }
         return stride(from: 0, to: filtered.count, by: pageSize).map { start in
             Array(filtered[start..<min(start + pageSize, filtered.count)])
@@ -82,6 +90,9 @@ final class WishListViewModel {
 
     /// 今のページ。0から数える。件数が減ってページがなくなったら、最後のページにする。
     var currentPage: Int { min(requestedPage, pages.count - 1) }
+
+    /// 手動で決めた順の、本のすべてのWish。
+    var manuallySortedWishes: [Wish] { WishSortOrder.manual.sorted(wishes ?? [], categories: []) }
 
     /// 次に追加するWishとカテゴリの並び順。最後に並べる。
     var nextWishSortIndex: Int { ((wishes ?? []).map(\.sortIndex).max() ?? -1) + 1 }
@@ -112,6 +123,17 @@ final class WishListViewModel {
     func select(categoryID: UUID?) {
         selectedCategoryID = categoryID
         requestedPage = 0
+    }
+
+    /// 並び順を変え、最初のページに戻す。
+    func setSortOrder(_ order: WishSortOrder) {
+        sortOrder = order
+        requestedPage = 0
+        sortPreferenceClient.update { $0.wishOrders[bookID] = order }
+    }
+
+    func reorder(_ wishes: [Wish]) async throws {
+        try await wishClient.reorder(bookID, wishes.map(\.id))
     }
 
     /// 範囲の外を指定しても、最初か最後のページで止まる。
