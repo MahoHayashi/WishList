@@ -303,7 +303,9 @@ private struct HomePreview: View {
         photoClient: preview.photoClient,
         calendarFilterClient: .preview,
         sortPreferenceClient: .inMemory(),
-        profileClient: .inMemory()
+        profileClient: .inMemory(),
+        reminderClient: .preview(),
+        reminderSettingsClient: .inMemory()
     ))
 }
 

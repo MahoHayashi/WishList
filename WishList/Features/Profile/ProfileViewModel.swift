@@ -12,6 +12,8 @@ final class ProfileViewModel {
         let completedWishCount: Int
     }
 
+    /// 「設定」から開く、前日の通知の設定。
+    let reminders: ReminderViewModel
     private(set) var profile: UserProfile
     private(set) var photoImage: CGImage?
     /// 本とWishの両方がそろうまでは`nil`。
@@ -31,7 +33,11 @@ final class ProfileViewModel {
     private let wishClient: WishClient
     private let photoClient: PhotoClient
 
-    init(profileClient: ProfileClient, bookClient: BookClient, wishClient: WishClient, photoClient: PhotoClient) {
+    init(
+        profileClient: ProfileClient, bookClient: BookClient, wishClient: WishClient, photoClient: PhotoClient,
+        reminders: ReminderViewModel
+    ) {
+        self.reminders = reminders
         self.profileClient = profileClient
         self.bookClient = bookClient
         self.wishClient = wishClient
@@ -44,7 +50,8 @@ final class ProfileViewModel {
             profileClient: dependencies.profileClient,
             bookClient: dependencies.bookClient,
             wishClient: dependencies.wishClient,
-            photoClient: dependencies.photoClient
+            photoClient: dependencies.photoClient,
+            reminders: ReminderViewModel(dependencies: dependencies)
         )
     }
 

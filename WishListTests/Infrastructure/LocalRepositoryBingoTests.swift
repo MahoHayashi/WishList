@@ -11,7 +11,9 @@ struct LocalRepositoryBingoTests {
             photoStore: PhotoStore(folder: .temporaryDirectory.appending(path: UUID().uuidString)),
             calendarFilterClient: .preview,
             sortPreferenceClient: .inMemory(),
-            profileClient: .inMemory()
+            profileClient: .inMemory(),
+            reminderClient: .preview(),
+            reminderSettingsClient: .inMemory()
         )
     }
 

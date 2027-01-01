@@ -336,6 +336,17 @@ final class WishListUITests: XCTestCase {
         app.buttons["保存"].tap()
         XCTAssertTrue(app.staticTexts["Aoi"].waitForExistence(timeout: 5))
 
+        // 「設定」から通知設定を開いて、オフにできること。
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '通知設定'")).firstMatch.tap()
+        let dueToggle = app.switches["期限の前日に知らせる"].firstMatch
+        XCTAssertTrue(dueToggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(dueToggle.value as? String, "1")
+        dueToggle.switches.firstMatch.tap()
+        expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: dueToggle)
+        waitForExpectations(timeout: 5)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["プロフィールを編集"].waitForExistence(timeout: 5))
+
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["My WishList"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Calendar"].tap()

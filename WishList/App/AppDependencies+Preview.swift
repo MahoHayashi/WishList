@@ -9,7 +9,8 @@ nonisolated extension AppDependencies {
         categories: [Category] = [],
         memories: [WishMemory] = [],
         bingoCards: [BingoCard] = [],
-        profile: UserProfile = UserProfile()
+        profile: UserProfile = UserProfile(),
+        reminderPermission: ReminderPermission = .allowed
     ) -> AppDependencies {
         AppDependencies(
             bookClient: .preview(books),
@@ -20,7 +21,9 @@ nonisolated extension AppDependencies {
             photoClient: .preview,
             calendarFilterClient: .preview,
             sortPreferenceClient: .inMemory(),
-            profileClient: .inMemory(profile)
+            profileClient: .inMemory(profile),
+            reminderClient: .preview(reminderPermission),
+            reminderSettingsClient: .inMemory()
         )
     }
 }

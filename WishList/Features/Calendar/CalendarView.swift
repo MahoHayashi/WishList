@@ -7,8 +7,14 @@ struct CalendarView: View {
     @State private var isShowingProfile = false
     private let dependencies: AppDependencies
     private let profileViewModel: ProfileViewModel
+    /// 押された通知の日付。その日を開いたら`nil`に戻す。
+    @Binding private var notifiedDate: LocalDate?
 
-    init(dependencies: AppDependencies, profileViewModel: ProfileViewModel) {
+    init(
+        dependencies: AppDependencies, profileViewModel: ProfileViewModel,
+        notifiedDate: Binding<LocalDate?> = .constant(nil)
+    ) {
+        _notifiedDate = notifiedDate
         self.profileViewModel = profileViewModel
         self.dependencies = dependencies
         _viewModel = State(initialValue: CalendarViewModel(
@@ -33,6 +39,12 @@ struct CalendarView: View {
         .task(id: viewModel.attempt) { await viewModel.observe() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { viewModel.refreshToday() }
+        }
+        .onChange(of: notifiedDate, initial: true) { _, date in
+            guard let date else { return }
+            isShowingProfile = false
+            viewModel.showNotified(date)
+            notifiedDate = nil
         }
     }
 

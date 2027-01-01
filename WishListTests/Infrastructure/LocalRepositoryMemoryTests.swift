@@ -14,7 +14,9 @@ struct LocalRepositoryMemoryTests {
             photoStore: photoStore,
             calendarFilterClient: .preview,
             sortPreferenceClient: .inMemory(),
-            profileClient: .inMemory()
+            profileClient: .inMemory(),
+            reminderClient: .preview(),
+            reminderSettingsClient: .inMemory()
         )
     }
 

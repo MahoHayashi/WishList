@@ -171,6 +171,17 @@ final class CalendarViewModel {
         applyFilter()
     }
 
+    /// 押された通知の日を開く。知らせたWishが隠れないよう、絞り込みを外す。
+    func showNotified(_ date: LocalDate) {
+        opened = nil
+        adding = nil
+        selectedDate = date
+        month = date.yearMonth
+        filter.bookID = nil
+        filter.hiddenKinds.subtract([.planned, .due])
+        applyFilter()
+    }
+
     private func applyFilter() {
         filterClient.save(filter)
         update()

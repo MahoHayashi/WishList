@@ -60,7 +60,9 @@ struct BingoViewModelTests {
             photoStore: PhotoStore(folder: .temporaryDirectory),
             calendarFilterClient: .preview,
             sortPreferenceClient: .inMemory(),
-            profileClient: .inMemory()
+            profileClient: .inMemory(),
+            reminderClient: .preview(),
+            reminderSettingsClient: .inMemory()
         )
         let book = try WishBook(
             id: UUID(), title: "本", type: .personal, themeColor: .sage, decoration: .plain, period: nil,

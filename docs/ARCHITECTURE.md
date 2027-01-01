@@ -351,6 +351,8 @@ App Checkを共有版で導入する候補とし、認可の代替にはしな�
 
 ## 15. 通知・ウィジェット（後続）
 
+期限と予定日の前日の通知は作成済み。`ReminderPlanner`（Domain）が予約する内容をWishから計算し、`LocalNotificationCenter`（Infrastructure）が予約する。`ReminderViewModel`はアプリに1つだけ作り、Wishの変更、設定の変更、アプリに戻ったときに予約し直す。予約は日付ごとに1つで、iPhoneの上限の64個まで近い日から入れる。設定はUserDefaultsに保存する。
+
 個人通知はUNUserNotificationCenterを使用。Wish編集・達成・削除時に関連通知を再スケジュールする。OSの保留通知数制限を考慮し、近い予定から登録する。共有通知はFunctionからFCM/APNsへ送信し、本人操作を除外、ユーザー・本・種別の設定を確認する。端末トークンの更新・無効化を管理し、通知本文に機微なWish内容を載せるかはプライバシー設定で検討する。
 
 WidgetKitにはApp Group内の最小限の読み取り専用スナップショットを渡す。WidgetからFirestoreへ直接アクセスする設計は初期採用しない。更新頻度はOSに依存する。ディープリンクは対象本・Wish・Bingoを解決し、アクセス権を再確認する。

@@ -49,6 +49,8 @@ enum AppSize {
     /// 押せる範囲の最小値。見た目が小さい部品でも、縦横ともこれ以上にする
     static let minimumTapTarget: CGFloat = 44
     static let inputHeight: CGFloat = 48
+    /// プロフィールの「設定」の行の、丸いアイコン
+    static let settingsIcon: CGFloat = 42
     /// Wishの行の高さ
     static let wishRowHeight: CGFloat = 70
     /// Wishの行に出す代表の写真

@@ -62,6 +62,11 @@ struct TagColors {
     let background: Color
     let text: Color
 
+    /// プロフィールの「通知設定」のアイコン
+    static let notification = TagColors(
+        background: Color(.Palette.TagBackground.study),
+        text: Color(.Palette.TagText.study)
+    )
     static let calendarPlanned = TagColors(
         background: Color(.Palette.CalendarBackground.planned),
         text: Color(.Palette.CalendarText.planned)
