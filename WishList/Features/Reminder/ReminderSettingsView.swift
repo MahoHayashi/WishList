@@ -53,7 +53,7 @@ struct ReminderSettingsView: View {
                 Task { await viewModel.requestPermission() }
             }
         case .denied:
-            permissionCard(message: "iPhoneの設定で、WishListの通知がオフになっています。", buttonTitle: "設定を開く") {
+            permissionCard(message: "iPhoneの設定で、WishBookの通知がオフになっています。", buttonTitle: "設定を開く") {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
             }
         case .allowed, nil:

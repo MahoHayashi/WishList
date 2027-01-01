@@ -28,7 +28,7 @@ final class WishListUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["My WishList"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["My WishBook"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["もう一度試す"].waitForExistence(timeout: 2))
     }
 
@@ -61,7 +61,7 @@ final class WishListUITests: XCTestCase {
         app.buttons["Travel"].tap()
         XCTAssertTrue(app.staticTexts["このカテゴリのWishはありません"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["My WishList"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["My WishBook"].waitForExistence(timeout: 5))
     }
 
     /// 本を開いて、カテゴリとWishを追加し、達成、編集、削除ができること。
@@ -348,7 +348,7 @@ final class WishListUITests: XCTestCase {
         XCTAssertTrue(app.buttons["プロフィールを編集"].waitForExistence(timeout: 5))
 
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["My WishList"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["My WishBook"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Calendar"].tap()
         let calendarAvatar = app.buttons.matching(NSPredicate(format: "label == 'プロフィール' AND value == 'Aoi'")).firstMatch
         XCTAssertTrue(calendarAvatar.waitForExistence(timeout: 5))
