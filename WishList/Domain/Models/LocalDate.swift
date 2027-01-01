@@ -39,6 +39,18 @@ nonisolated struct LocalDate: Hashable, Sendable {
         Self.calendar(in: timeZone).date(from: DateComponents(year: year, month: month, day: day, hour: 12))
     }
 
+    /// 前の日。
+    var previousDay: LocalDate {
+        if day > 1 { return LocalDate(yearMonth: yearMonth, day: day - 1) }
+        let previousMonth = yearMonth.adding(months: -1)
+        return LocalDate(yearMonth: previousMonth, day: previousMonth.numberOfDays)
+    }
+
+    private init(yearMonth: YearMonth, day: Int) {
+        self.yearMonth = yearMonth
+        self.day = day
+    }
+
     private static func calendar(in timeZone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
